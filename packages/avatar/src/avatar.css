@@ -1,0 +1,10 @@
+.lean-avatar{margin:0;display:grid;justify-items:center;gap:var(--space-3,12px);color:var(--ink,#f4f5ee)}
+.lean-avatar svg{display:block;width:100%;max-width:280px;height:auto;max-height:65vh}
+.lean-avatar-body{fill:var(--surface-raised,#242820);stroke:var(--line,#353c30);stroke-width:2}
+.lean-avatar-muscle{fill:var(--line,#353c30);stroke:var(--canvas,#10120f);stroke-width:2;stroke-linejoin:round}
+.lean-avatar-muscle[data-level=low]{fill:var(--muted,#b2baaa)}
+.lean-avatar-muscle[data-level=high]{fill:var(--accent,#c9ed87)}
+.lean-avatar-muscle[data-mode=recovery][data-state=fatigued]{fill:var(--danger,#ffb3a9)}
+.lean-avatar-muscle[role=button]{cursor:pointer}
+.lean-avatar-muscle[aria-pressed=true],.lean-avatar-muscle:focus-visible{stroke:var(--ink,#f4f5ee);stroke-width:3;outline:none}
+.lean-avatar figcaption{font-size:0.8rem;line-height:1.5;color:var(--muted,#b2baaa);max-width:32ch;text-align:center}

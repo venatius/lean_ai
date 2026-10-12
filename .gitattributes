@@ -1,0 +1,2 @@
+# Preserve supplied HTML reference bytes despite Windows core.autocrlf.
+docs/sources/*.html -text

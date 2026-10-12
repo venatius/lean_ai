@@ -1,0 +1,4 @@
+# The function authenticates each bearer through Supabase Auth and checks the
+# required server owner allowlist before provider or nutrition calls.
+[functions.lean-ai]
+verify_jwt = false
