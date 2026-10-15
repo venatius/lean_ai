@@ -1,0 +1,1 @@
+-- Historical preparation route only. Canonical executable migration: supabase/migrations/20261015072810_private_beta_membership_and_shared_budget.sql. No SQL was deployed by this worker.
