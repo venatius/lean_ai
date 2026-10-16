@@ -16,3 +16,14 @@ export function authCode(url: string, redirectTo?: string): string {
   if (!/^[A-Za-z0-9_-]{1,2048}$/.test(code)) throw new Error('Invalid sign-in callback.');
   return code;
 }
+
+// Open only the configured Supabase authorize endpoint, never a provider-returned arbitrary URL.
+export function googleAuthorizeUrl(value: string, supabaseUrl: string): string {
+  const url = new URL(value), base = new URL(supabaseUrl);
+  const local = base.protocol === 'http:' && ['localhost','127.0.0.1'].includes(base.hostname);
+  if ((!local && base.protocol !== 'https:') || url.origin !== base.origin ||
+      url.pathname !== `${base.pathname.replace(/\/$/,'')}/auth/v1/authorize` ||
+      url.username || url.password || url.hash || url.searchParams.get('provider') !== 'google' ||
+      url.searchParams.has('access_token') || url.searchParams.has('refresh_token')) throw Error('Invalid sign-in destination.');
+  return url.href;
+}

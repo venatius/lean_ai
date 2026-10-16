@@ -10,3 +10,8 @@ export function callbackReceiver(handle:(url:string)=>Promise<void>,onError:()=>
   try{await handle(url);}catch{onError();}
  };
 }
+
+/** Recognize callback failures too, so provider error text never remains in the address bar. */
+export function hasAuthResponse(value:string):boolean {
+ try {const url=new URL(value);return ['code','error','error_code','error_description','access_token','refresh_token'].some(key=>url.searchParams.has(key))||/(?:^#|&)(?:error|error_code|error_description|access_token|refresh_token)=/.test(url.hash)}catch{return false}
+}
