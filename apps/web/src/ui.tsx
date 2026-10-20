@@ -4,7 +4,7 @@ export function Card({children,className=''}:{children:ReactNode;className?:stri
 export function SectionTitle({title,aside}:{title:string;aside?:ReactNode}){return <div className="section-title"><h2>{title}</h2>{aside}</div>}
 export function Empty({title,children}:{title:string;children:ReactNode}){return <div className="empty"><span className="empty-mark">↗</span><h3>{title}</h3><p>{children}</p></div>}
 export function Field({label,children,hint}:{label:string;children:ReactNode;hint?:string}){return <label className="field"><span>{label}</span>{children}{hint&&<small>{hint}</small>}</label>}
-export function Notice({children,error=false}:{children:ReactNode;error?:boolean}){return <div className={`notice ${error?'error':''}`} role={error?'alert':'status'}>{children}</div>}
+export function Notice({children,error=false,tier}:{children:ReactNode;error?:boolean;tier?:'blocking'|'heads_up'|'detail'}){const kind=error?'blocking':tier??'heads_up';return <div className={`notice notice-${kind} ${error?'error':''}`} role={kind==='blocking'?'alert':kind==='heads_up'?'status':undefined}>{children}</div>}
 export function AsyncForm({onSubmit,children,label='Save',className='',after}:{onSubmit:(data:FormData)=>Promise<void>;children:ReactNode;label?:string;className?:string;after?:ReactNode}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');const lock=useRef(false);
  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await onSubmit(new FormData(e.currentTarget))}catch(e){setError(e instanceof Error?e.message:'Could not save. Your changes have not been confirmed.')}finally{lock.current=false;setBusy(false)}}
