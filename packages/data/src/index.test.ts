@@ -2,31 +2,41 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Dexie from 'dexie';
 import { createData } from './index';
+import type { LeanDB } from './database';
 import type { DataAPI, FoodProduct, LeanRecord } from '@lean/shared';
 
 type Row = Record<string, unknown> & { id: string; user_id: string };
-const state = vi.hoisted(() => ({ rows: [] as Row[], user: null as { id: string; email: string } | null,
+const state = vi.hoisted(() => ({ db: null as LeanDB | null, rows: [] as Row[], user: null as { id: string; email: string } | null,
   listener: null as null | ((event: string, session: { user: { id: string; email: string } } | null) => void),
   insertError: null as null | { code: string; message: string }, queryError: null as null | { message: string },
   onInsert: null as null | (() => void), onQuery: null as null | (() => void),
-  userError: null as null | { message: string }, storageError: false,
+  userError: null as null | { message: string }, sessionError:null as null | {message:string}, onVerify:null as null | (()=>void), nextVerification:null as null | Promise<{data:{user:{id:string;email:string}|null};error:null}>, storageError: false,
   storage: new Map<string, Blob>(), uploadCalls: 0, downloadCalls: 0,
   realtime: null as null | (() => void), subscribed: null as null | ((state: string) => void),
-  otp: null as unknown, created: 0, unsubscribed: 0,
-  exchangeCalls: 0, codes: new Set<string>(), clientOptions: null as unknown }));
+  beta: {active:true,maxActiveMembers:10} as unknown, betaError:false, oauth:null as unknown, oauthUrl:'https://example.supabase.co/auth/v1/authorize?provider=google', otp: null as unknown, created: 0, unsubscribed: 0,
+  onExchange:null as null | (()=>Promise<void>), exchangeCalls: 0, codes: new Set<string>(), clientOptions: null as unknown }));
+
+vi.mock('./database', async importOriginal => {
+ const original=await importOriginal<typeof import('./database')>();
+ return {...original,LeanDB:class extends original.LeanDB {constructor(name:string){super(name);state.db=this;}}};
+});
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: (_url:string,_key:string,options:unknown) => { state.clientOptions=options; return ({
+  rpc: async () => ({data:state.beta,error:state.betaError?{message:"private failure"}:null}),
   auth: {
-    getSession: async () => ({ data: { session: state.user ? { user: state.user, access_token: 'synthetic-token' } : null }, error: null }),
-    getUser: async () => ({ data: { user: state.user }, error: state.userError }),
+    getSession: async () => ({ data: { session: state.user ? { user: state.user, access_token: 'synthetic-token' } : null }, error: state.sessionError }),
+    getUser: async () => {state.onVerify?.();const pending=state.nextVerification;state.nextVerification=null;return pending??{ data: { user: state.user }, error: state.userError };},
+    signInWithOAuth: async (input:unknown) => {state.oauth=input;return {data:{url:state.oauthUrl},error:null}},
     signInWithOtp: async (input: unknown) => { state.otp = input; return { error: null }; },
     exchangeCodeForSession: async (code: string) => {
       state.exchangeCalls++;
       if (state.codes.has(code)) return { data: { session: null }, error: { message: `used secret code ${code}` } };
       state.codes.add(code);
       state.user = { id: 'account-one', email: 'one@example.test' };
-      state.listener?.('SIGNED_IN', { user: state.user });
-      return { data: { session: { user: state.user, access_token: 'synthetic-token' } }, error: null };
+      const exchangedUser=state.user;
+      state.listener?.('SIGNED_IN', { user: exchangedUser });
+      await state.onExchange?.();
+      return { data: { session: { user: exchangedUser, access_token: 'synthetic-token' } }, error: null };
     },
     signOut: async () => { state.user = null; state.listener?.('SIGNED_OUT', null); return { error: null }; },
     onAuthStateChange: (callback: typeof state.listener) => { state.listener = callback; state.created++; return { data: { subscription: { unsubscribe() { state.unsubscribed++; } } } }; },
@@ -103,10 +113,11 @@ async function login(id: string) {
 async function settle() { await new Promise(resolve => setTimeout(resolve, 30)); }
 
 beforeEach(() => {
+  state.beta={active:true,maxActiveMembers:10};state.betaError=false;state.oauth=null;state.oauthUrl='https://example.supabase.co/auth/v1/authorize?provider=google';
   state.rows = []; state.user = null; state.listener = null; state.insertError = null; state.queryError = null;
-  state.onInsert = null; state.onQuery = null; state.userError = null; state.storageError = false;
+  state.onInsert = null; state.onQuery = null; state.userError = null; state.sessionError=null; state.onVerify=null; state.nextVerification=null; state.storageError = false;
   state.storage.clear(); state.uploadCalls = 0; state.realtime = null; state.subscribed = null;
-  state.downloadCalls = 0; state.exchangeCalls = 0; state.codes.clear();
+  state.onExchange=null; state.downloadCalls = 0; state.exchangeCalls = 0; state.codes.clear();
   state.otp = null; state.created = 0; state.unsubscribed = 0;
 });
 afterEach(async () => { for (const data of services.splice(0)) await data.close(); });
@@ -477,6 +488,7 @@ describe('data revisions', () => {
     const data = service({ ...config, authRedirectTo: 'app.lean.personal://auth/callback' });
     await expect(data.handleAuthCallback(url)).rejects.toThrow('invalid or expired');
     expect(state.exchangeCalls).toBe(0);
+    expect(data.getStatus().state).toBe('error');
     expect(data.getStatus().message).not.toContain('secret');
   });
 
@@ -485,6 +497,7 @@ describe('data revisions', () => {
     state.userError = { message: 'secret server detail' };
     await expect(data.handleAuthCallback('https://lean.example/?app&code=private-code')).rejects.toThrow('invalid or expired');
     expect(await data.getUser()).toBeNull();
+    expect(data.getStatus().state).toBe('error');
     expect(data.getStatus().message).not.toContain('secret');
   });
 
@@ -500,4 +513,151 @@ describe('data revisions', () => {
     expect(reopened.getStatus().pending).toBe(2);
     expect(JSON.parse(await reopened.exportData('json')).pendingRecordIds).toHaveLength(2);
   });
+});
+
+it('starts Google with PKCE and exact callback without redirecting, rejects hostile authorize URLs',async()=>{
+ const data=service({...config,authRedirectTo:'app.lean.personal://auth/callback'});
+ expect(await data.signInWithGoogle()).toEqual({url:state.oauthUrl});
+ expect(state.oauth).toEqual({provider:'google',options:{redirectTo:'app.lean.personal://auth/callback',skipBrowserRedirect:true}});
+ expect(state.clientOptions).toMatchObject({auth:{flowType:'pkce'}});
+ for(const url of ['https://evil.example/auth/v1/authorize?provider=google','javascript:alert(1)','https://example.supabase.co/auth/v1/authorize?provider=google#access_token=secret']){
+  state.oauthUrl=url;await expect(data.signInWithGoogle()).rejects.toThrow('Google sign-in is unavailable');
+ }
+});
+it('checks own server membership and rejects failed or malformed access instead of cached authorization',async()=>{
+ const data=service(config);expect(await data.getBetaAccess()).toEqual({active:false,maxActiveMembers:10});
+ await login('member-a');await settle();expect(await data.getBetaAccess()).toEqual({active:true,maxActiveMembers:10});
+ state.beta={active:false,maxActiveMembers:10};expect((await data.getBetaAccess()).active).toBe(false);
+ state.betaError=true;await expect(data.getBetaAccess()).rejects.toThrow('could not be verified');
+ state.betaError=false;state.beta={active:true,maxActiveMembers:11};await expect(data.getBetaAccess()).rejects.toThrow('could not be verified');
+});
+
+it('rejects captured A save/remove when initialization awaits a transition to B',async()=>{
+ const data=service(config);await login('member-a');await settle();
+ await data.save('water','kept-a',water('kept-a'), 'member-a');
+ const pendingSave=data.save('water','must-not-reassign',water('must-not-reassign'),'member-a');
+ const pendingRemove=data.remove('water','kept-a','member-a');
+ await login('member-b');
+ await expect(pendingSave).rejects.toThrow('Account changed');await expect(pendingRemove).rejects.toThrow('Account changed');
+ expect(await data.getAccountScope()).toBe('member-b');expect(await data.list('water')).toEqual([]);
+ await login('member-a');await settle();expect(await data.list('water')).toEqual([water('kept-a')]);
+ expect(JSON.parse(await data.exportData('json')).records.every((r:LeanRecord)=>r.entityId==='kept-a'&&!r.deleted)).toBe(true);
+});
+
+it('does not restore a signed-out account when an earlier sync verification resolves late',async()=>{
+ state.user={id:'account-one',email:'one@example.test'};
+ const data=service(config);await data.getUser();
+ let finish!:(value:{data:{user:{id:string;email:string}};error:null})=>void;
+ state.nextVerification=new Promise(resolve=>{finish=resolve});
+ const syncing=data.sync();await vi.waitFor(()=>expect(state.nextVerification).toBeNull());
+ await data.signOut();expect(await data.getAccountScope()).toBe('guest');
+ finish({data:{user:{id:'account-one',email:'one@example.test'}},error:null});
+ await syncing;
+ expect(await data.getAccountScope()).toBe('guest');expect(await data.getUser()).toBeNull();
+});
+
+it('rejects an account export if sign-out happens while photo bytes are being serialized',async()=>{
+ state.user={id:'account-one',email:'one@example.test'};
+ const data=service(config);await data.getUser();await data.savePhoto(photo());
+ let release!:()=>void;let started!:()=>void;
+ const pendingBytes=new Promise<void>(resolve=>{release=resolve});
+ const byteReadStarted=new Promise<void>(resolve=>{started=resolve});
+ const original=Blob.prototype.arrayBuffer;
+ const spy=vi.spyOn(Blob.prototype,'arrayBuffer').mockImplementationOnce(async function(this:Blob){started();await pendingBytes;return original.call(this)});
+ try {
+  const exporting=data.exportData('json');await byteReadStarted;
+  await data.signOut();release();
+  await expect(exporting).rejects.toThrow('Account changed during export');
+ } finally {release();spy.mockRestore();}
+});
+
+it('allows explicit offline recovery when expired persisted session refresh fails during startup',async()=>{
+ const databaseName=nextDb();state.user={id:'account-one',email:'one@example.test'};
+ const first=service({...config,databaseName});await first.save('water','offline-kept',water('offline-kept'));await first.close();
+ state.sessionError={message:'Session refresh network unavailable'};
+ const reopened=service({...config,databaseName});
+ expect(await reopened.getUser()).toBeNull();await reopened.useOfflineAccount();
+ expect(await reopened.list('water')).toEqual([water('offline-kept')]);
+ await reopened.save('water','offline-new',water('offline-new'));
+ expect(await reopened.getAccessToken()).toBeNull();expect(await reopened.list('water')).toHaveLength(2);
+ state.sessionError=null;state.listener?.('TOKEN_REFRESHED',{user:state.user!});
+ expect((await reopened.getUser())?.id).toBe('account-one');
+ await reopened.sync();expect(reopened.getStatus().pending).toBe(0);
+});
+
+it.each(['signed-out','account-two','account-one'])('does not restore stale callback auth or disturb subsequent %s selection',async(next)=>{
+ const data=service({...config,authRedirectTo:'app.lean.personal://auth/callback'});await data.getUser();
+ let finish!:(value:{data:{user:{id:string;email:string}};error:null})=>void;
+ let verificationCalls=0;let started!:()=>void;const pending=new Promise<void>(resolve=>{started=resolve});
+ state.onVerify=()=>{if(++verificationCalls===2){state.nextVerification=new Promise(resolve=>{finish=resolve});started()}};
+ const callback=data.handleAuthCallback('app.lean.personal://auth/callback?code=synthetic-late');
+ await pending;await data.signOut();
+ if(next!=='signed-out'){await login(next);expect(await data.getAccountScope()).toBe(next);}
+ finish({data:{user:{id:'account-one',email:'one@example.test'}},error:null});
+ await expect(callback).rejects.toThrow('invalid or expired');
+ expect(await data.getAccountScope()).toBe(next==='signed-out'?'guest':next);
+ expect((await data.getUser())?.id??null).toBe(next==='signed-out'?null:next);
+ expect(data.getStatus().state).not.toBe('error');
+});
+
+
+it.each(['signed-out','account-two','account-one'])('preserves subsequent %s status when obsolete callback verification rejects',async(next)=>{
+ const data=service({...config,authRedirectTo:'app.lean.personal://auth/callback'});await data.getUser();
+ let rejectVerification!:(reason:Error)=>void;
+ let verificationCalls=0;let started!:()=>void;const pending=new Promise<void>(resolve=>{started=resolve});
+ state.onVerify=()=>{if(++verificationCalls===2){state.nextVerification=new Promise((_resolve,reject)=>{rejectVerification=reject});started()}};
+ const callback=data.handleAuthCallback('app.lean.personal://auth/callback?code=synthetic-rejected');
+ await pending;await data.signOut();
+ if(next!=='signed-out'){await login(next);expect(await data.getAccountScope()).toBe(next);}
+ rejectVerification(new Error('synthetic unavailable verification'));
+ await expect(callback).rejects.toThrow('invalid or expired');
+ expect(await data.getAccountScope()).toBe(next==='signed-out'?'guest':next);
+ expect((await data.getUser())?.id??null).toBe(next==='signed-out'?null:next);
+ expect(data.getStatus().state).not.toBe('error');
+});
+
+
+it.each(['signed-out','account-two','account-one'].flatMap(next=>['resolve','reject'].map(outcome=>({next,outcome}))))('preserves $next selection when obsolete code exchange later $outcome',async({next,outcome})=>{
+ const data=service({...config,authRedirectTo:'app.lean.personal://auth/callback'});await login('account-one');await settle();
+ let release!:()=>void;let rejectExchange!:(reason:Error)=>void;let started!:()=>void;
+ const pending=new Promise<void>(resolve=>{started=resolve});
+ state.onExchange=()=>{started();return new Promise<void>((resolve,reject)=>{release=resolve;rejectExchange=reject})};
+ const callback=data.handleAuthCallback('app.lean.personal://auth/callback?code=synthetic-pending-exchange');
+ await pending;await data.getUser();await data.signOut();
+ if(next!=='signed-out'){await login(next);expect(await data.getAccountScope()).toBe(next);}
+ if(outcome==='resolve')release();else rejectExchange(new Error('synthetic exchange unavailable'));
+ await expect(callback).rejects.toThrow('invalid or expired');
+ expect(await data.getAccountScope()).toBe(next==='signed-out'?'guest':next);
+ expect((await data.getUser())?.id??null).toBe(next==='signed-out'?null:next);
+ expect(data.getStatus().state).not.toBe('error');
+});
+
+it.each(['account-two','account-one','closed'])('ignores retired realtime callbacks after %s transition',async(next)=>{
+ state.user={id:'account-one',email:'one@example.test'};
+ const data=service(config);await data.getUser();await data.sync();
+ const retired=state.subscribed!;
+ if(next==='closed')await data.close();
+ else {await login('account-two');await data.getUser();if(next==='account-one'){await login('account-one');await data.getUser();}await data.sync();}
+ const before={...data.getStatus()};const listener=vi.fn();data.subscribe(listener);
+ retired('CHANNEL_ERROR');retired('TIMED_OUT');retired('SUBSCRIBED');
+ expect(data.getStatus()).toEqual(before);expect(listener).not.toHaveBeenCalled();
+});
+
+it.each(['account-two','account-one','signed-out','closed'])('rejects stale photo bytes after %s during attachment lookup',async(next)=>{
+ state.user={id:'account-one',email:'one@example.test'};
+ const data=service(config);await data.getUser();await data.savePhoto(photo());await data.sync();
+ let release!:()=>void;let started!:()=>void;
+ const blocked=new Promise<void>(resolve=>{release=resolve});const reading=new Promise<void>(resolve=>{started=resolve});
+ const versions=state.db!.photoVersions;const original=versions.get.bind(versions);
+ const spy=vi.spyOn(versions,'get').mockImplementationOnce(async key=>{const value=await original(key as [string,string]);started();await blocked;return value;});
+ try {
+  const photos=data.listPhotos('account-one');await reading;
+  if(next==='closed')await data.close();
+  else if(next==='signed-out')await data.signOut();
+  else {await login('account-two');await data.getUser();if(next==='account-one'){await login('account-one');await data.getUser();}}
+  const before={...data.getStatus()};release();
+  await expect(photos).rejects.toThrow('Account changed');
+  expect(data.getStatus()).toEqual(before);
+  if(next==='account-two')expect(await data.listPhotos('account-two')).toEqual([]);
+ } finally {release();spy.mockRestore();}
 });

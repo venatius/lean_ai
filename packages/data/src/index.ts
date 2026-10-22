@@ -1,16 +1,16 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 export {samePayload} from './revisions';
-import { FoodProductSchema, RecordSchema, type Conflict, type DataAPI, type FoodProduct,
+import { BetaAccessSchema, FoodProductSchema, RecordSchema, type Conflict, type BetaDataAPI, type FoodProduct,
   type LeanRecord, type PhotoJob, type RecordKind, type SyncStatus } from '@lean/shared';
 import { csvCell, project } from './revisions';
 import { createSyncTransport } from './sync';
 import { blobBase64, blobHash, ChunkPayloadSchema, decodePhoto, photoJob, PhotoPayloadSchema } from './photos';
 import { LeanDB } from './database';
 import { errorMessage, validatePayload } from './validation';
-import { authCode } from './auth';
+import { authCode, googleAuthorizeUrl } from './auth';
 export { AuxiliaryPayloadSchemas } from './validation';
 const GUEST = 'guest';
-export function createData(options: { url?: string; publishableKey?: string; databaseName?: string; authRedirectTo?: string } = {}): DataAPI {
+export function createData(options: { url?: string; publishableKey?: string; databaseName?: string; authRedirectTo?: string } = {}): BetaDataAPI {
   const db = new LeanDB(options.databaseName ?? 'lean-data-v1');
   const client: SupabaseClient | null = options.url && options.publishableKey
     ? createClient(options.url, options.publishableKey, { auth: { autoRefreshToken: true, persistSession: true, flowType: 'pkce',
@@ -24,8 +24,10 @@ export function createData(options: { url?: string; publishableKey?: string; dat
   let user: { id: string; email?: string } | null = null;
   let status: SyncStatus = { state: client ? 'signed_out' : 'local', pending: 0, message: client ? 'Sign in to sync.' : 'Local-only mode.' };
   let channel: RealtimeChannel | null = null;
+  let channelGeneration = 0;
   let syncInFlight: { ownerId: string; promise: Promise<SyncStatus> } | null = null;
   let authTransition: Promise<void> = Promise.resolve();
+  let authGeneration = 0;
   let syncTimer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
   let cloudVerified = false;
@@ -48,6 +50,7 @@ export function createData(options: { url?: string; publishableKey?: string; dat
 
   async function setOwner(next: string, email?: string, authenticated = false): Promise<void> {
     if (owner === next && (!!user) === authenticated && (!authenticated || channel || !client)) return;
+    const generation = ++channelGeneration;
     if (channel && client) { await client.removeChannel(channel); channel = null; }
     clearTimeout(syncTimer);
     syncAgain = false;
@@ -61,8 +64,10 @@ export function createData(options: { url?: string; publishableKey?: string; dat
       if (client) {
         channel = client.channel(`lean-records-${next}`)
           .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'lean_records', filter: `user_id=eq.${next}` }, () => {
-            scheduleSync();
+            if (!closed && generation === channelGeneration && owner === next && cloudVerified) scheduleSync();
           }).subscribe(state => {
+            // Removed channels may deliver delayed events, including after A -> B -> A.
+            if (closed || generation !== channelGeneration || owner !== next || !cloudVerified) return;
             if (state === 'SUBSCRIBED') scheduleSync();
             if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') {
               updateStatus({ state: 'offline', message: 'Realtime disconnected; periodic sync will retry.' });
@@ -115,12 +120,15 @@ export function createData(options: { url?: string; publishableKey?: string; dat
       deviceId = device?.value ?? crypto.randomUUID();
       if (!device) await db.meta.put({ key: 'deviceId', value: deviceId });
       if (!client) { updateStatus({ pending: await countPending() }); return; }
-      const session = await client.auth.getSession();
-      if (session.error) throw new Error('Session initialization unavailable.');
+      const session = await client.auth.getSession().catch(() => null);
+      if (!session || session.error) {
+        updateStatus({ state: 'signed_out', pending: await countPending(), message: 'Session validation unavailable. Choose the previously verified offline account to view its local data.' });
+        return;
+      }
       const sessionUser = session.data.session?.user;
       if (!sessionUser) { updateStatus({ pending: await countPending() }); return; }
-      const verified = await client.auth.getUser();
-      if (!verified.error && verified.data.user?.id === sessionUser.id) {
+      const verified = await client.auth.getUser().catch(() => null);
+      if (verified && !verified.error && verified.data.user?.id === sessionUser.id) {
         await setOwner(sessionUser.id, sessionUser.email, true);
       } else updateStatus({ state: 'signed_out', message: 'Session validation unavailable. Choose the previously verified offline account to view its local data.' });
     } catch (error) {
@@ -133,6 +141,7 @@ export function createData(options: { url?: string; publishableKey?: string; dat
   if (client) authSubscription = client.auth.onAuthStateChange((event, session) => {
     if (closed) return;
     if (event === 'INITIAL_SESSION') return;
+    authGeneration++;
     authTransition = authTransition.then(async () => {
       await ready;
       if (closed) return;
@@ -184,9 +193,10 @@ export function createData(options: { url?: string; publishableKey?: string; dat
     scheduleSync();
   }
 
-  async function saveRevision(kind: RecordKind, entityId: string, payload: unknown, deleted: boolean): Promise<void> {
+  async function saveRevision(kind: RecordKind, entityId: string, payload: unknown, deleted: boolean, expectedScope?:string): Promise<void> {
     try {
       const id = await current();
+      if(expectedScope!==undefined&&expectedScope!==id)throw new Error('Account changed before saving.');
       await db.transaction('rw', db.records, async () => {
         await appendRevision(id, kind, entityId, payload, deleted);
       });
@@ -212,6 +222,7 @@ export function createData(options: { url?: string; publishableKey?: string; dat
       try {
         const verified = await client.auth.getUser();
         if (verified.error || verified.data.user?.id !== id) throw new Error('Account verification unavailable. Data remains local.');
+        if (owner !== id) throw new Error('Account changed during sync.');
         if (!cloudVerified) await setOwner(id, verified.data.user.email, true);
         const errors = await uploadPending(id);
         try { await downloadAll(id); } catch (error) { errors.push(errorMessage(error)); }
@@ -306,6 +317,7 @@ export function createData(options: { url?: string; publishableKey?: string; dat
     })));
     const productRecords = projected(records.filter(record => record.kind === 'product')).map(record => record.payload);
     const exportedConflicts = conflictsFor(records);
+    if (owner !== id || closed) throw new Error('Account changed during export. Start a new export for the current account.');
     if (format === 'json') return JSON.stringify({ version: 1, ownerId: id, exportedAt: new Date().toISOString(),
       records, conflicts: exportedConflicts, photos: serializedPhotos, photoVersions: serializedVersions,
       photoWarning, products: productRecords, legacyProducts: products.map(p => p.product),
@@ -337,8 +349,8 @@ export function createData(options: { url?: string; publishableKey?: string; dat
     async list<T>(kind: RecordKind): Promise<T[]> {
       return projected(await revisions(kind)).filter(record => kind !== 'photo' || !ChunkPayloadSchema.safeParse(record.payload).success).map(record => record.payload as T);
     },
-    save: async <T>(kind: RecordKind, entityId: string, payload: T) => saveRevision(kind, entityId, payload, false),
-    remove: async (kind: RecordKind, entityId: string) => saveRevision(kind, entityId, null, true),
+    save: async <T>(kind: RecordKind, entityId: string, payload: T, expectedScope?:string) => saveRevision(kind, entityId, payload, false, expectedScope),
+    remove: async (kind: RecordKind, entityId: string, expectedScope?:string) => saveRevision(kind, entityId, null, true, expectedScope),
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     sync, getStatus: () => status, getConflicts: conflicts,
     async exportData(format) {
@@ -389,6 +401,28 @@ export function createData(options: { url?: string; publishableKey?: string; dat
       listeners.clear();
       db.close();
     },
+    async getBetaAccess() {
+      const id = await current();
+      if (!client || !user || !cloudVerified) return { active: false, maxActiveMembers: 10 };
+      try {
+        const verified = await client.auth.getUser();
+        if (verified.error || verified.data.user?.id !== id || owner !== id) throw Error();
+        const result = await client.rpc('lean_get_beta_access');
+        if (result.error || owner !== id) throw Error();
+        return BetaAccessSchema.parse(result.data);
+      } catch { throw new Error('Private beta access could not be verified. Local logging remains available.'); }
+    },
+    async signInWithGoogle() {
+      await current();
+      if (!client || !options.authRedirectTo || !options.url) throw new Error('Google sign-in is not configured.');
+      try {
+        const result = await client.auth.signInWithOAuth({ provider: 'google', options: {
+          redirectTo: options.authRedirectTo, skipBrowserRedirect: true,
+        } });
+        if (result.error || !result.data.url) throw Error();
+        return { url: googleAuthorizeUrl(result.data.url, options.url) };
+      } catch { throw new Error('Google sign-in is unavailable. Use your existing magic-link account.'); }
+    },
     async signIn(email: string) {
       await ready;
       if (!client) throw new Error('Cloud auth is not configured.');
@@ -401,13 +435,26 @@ export function createData(options: { url?: string; publishableKey?: string; dat
     async handleAuthCallback(url: string) {
       await current();
       if (!client) throw new Error('Cloud auth is not configured.');
+      let verificationScope: { owner: string; generation: number } | null = { owner, generation: authGeneration };
+      const exchangeGeneration = authGeneration;
       try {
         const code = authCode(url, options.authRedirectTo);
         const result = await client.auth.exchangeCodeForSession(code);
         if (result.error) throw new Error('Could not exchange sign-in link.');
         await authTransition;
+        // The SDK may emit one SIGNED_IN event for this exchange. Any further
+        // transition means the user has superseded this callback, even on A -> A.
+        if (authGeneration !== exchangeGeneration &&
+          (authGeneration !== exchangeGeneration + 1 || owner !== result.data.session?.user.id)) {
+          throw new Error('Account changed while exchanging sign-in.');
+        }
+        verificationScope = { owner, generation: authGeneration };
         const verified = await client.auth.getUser();
+        if (owner !== verificationScope.owner || authGeneration !== verificationScope.generation) {
+          throw new Error('Account changed while verifying sign-in.');
+        }
         if (verified.error || !verified.data.user || verified.data.user.id !== result.data.session?.user.id) {
+          verificationScope = null;
           await setOwner(GUEST);
           throw new Error('Could not verify sign-in link.');
         }
@@ -415,7 +462,10 @@ export function createData(options: { url?: string; publishableKey?: string; dat
       } catch {
         // Never include provider errors, callback URLs, codes or credentials here.
         const message = 'Sign-in link is invalid or expired. Request another link on this device.';
-        updateStatus({ state: 'error', message });
+        // A rejected obsolete callback must not replace the current account's status.
+        if (!verificationScope || (owner === verificationScope.owner && authGeneration === verificationScope.generation)) {
+          updateStatus({ state: 'error', message });
+        }
         throw new Error(message);
       }
     },
@@ -463,9 +513,19 @@ export function createData(options: { url?: string; publishableKey?: string; dat
     },
     async listPhotos(expectedScope?:string) {
       const id = await current();
+      const generation = authGeneration;
+      const stillCurrent = () => !closed && owner === id && authGeneration === generation;
       if(expectedScope!==undefined && expectedScope!==id) throw new Error('Account changed during photo analysis.');
-      try { const warnings:string[]=[];const jobs=await photosFor(id, await db.records.where('ownerId').equals(id).toArray(),message=>warnings.push(message));if(warnings.length&&owner===id){const message=warnings.join(' ');if(status.message!==message)updateStatus({message});}return jobs; }
-      catch (error) { updateStatus({ state: 'error', message: errorMessage(error) }); throw error; }
+      try {
+        const warnings:string[]=[];
+        const jobs=await photosFor(id, await db.records.where('ownerId').equals(id).toArray(),message=>warnings.push(message));
+        if (!stillCurrent()) throw new Error('Account changed during photo analysis.');
+        if(warnings.length){const message=warnings.join(' ');if(status.message!==message)updateStatus({message});}
+        return jobs;
+      } catch (error) {
+        if (stillCurrent()) updateStatus({ state: 'error', message: errorMessage(error) });
+        throw error;
+      }
     },
     async saveProduct(product: FoodProduct) {
       try {
