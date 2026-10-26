@@ -1,6 +1,6 @@
-import type { DataAPI, WorkoutAPI, FoodAPI, AIAPI, Profile, EquipmentProfile, Settings, WorkoutPlan, SetLog, FoodEntry, WeightEntry, Readiness, Exercise, FoodProduct, PhotoJob, RecordKind } from '@lean/shared';
+import type { BetaDataAPI, DataAPI, WorkoutAPI, FoodAPI, AIAPI, Profile, EquipmentProfile, Settings, WorkoutPlan, SetLog, FoodEntry, WeightEntry, Readiness, Exercise, FoodProduct, PhotoJob, RecordKind } from '@lean/shared';
 import { DEFAULT_SETTINGS } from '@lean/shared';
-export type Services = { data:DataAPI; workout:WorkoutAPI; food:FoodAPI; ai:AIAPI };
+export type Services = { data:BetaDataAPI; workout:WorkoutAPI; food:FoodAPI; ai:AIAPI };
 export type Water = {id:string;ml:number;occurredAt:string};
 export type Session = {id:string;name:string;planId:string;startedAt:string;endedAt?:string;restEndsAt?:number};
 export type Cardio = {id:string;name:string;minutes:number;distanceKm?:number;occurredAt:string};
@@ -20,6 +20,7 @@ export async function readSnapshot(data:DataAPI):Promise<Snapshot>{
  const scope=await data.getAccountScope();
  const kinds:RecordKind[]=['profile','equipment','settings','plan','set','food','weight','readiness','exercise','water','workout','cardio','saved_meal','chat','correction'];
  const results=await Promise.all(kinds.map(kind=>data.list(kind)));
+ if(await data.getAccountScope()!==scope)throw Error('Account changed while loading. Retry.');
  const [products,photos]=await Promise.all([data.listProducts(),data.listPhotos(scope)]);
  if(await data.getAccountScope()!==scope)throw Error('Account changed while loading. Retry.');
  const [profiles,equipment,settings,plans,sets,foods,weights,readiness,exercises,water,sessions,cardio,savedMeals,chats,corrections]=results;

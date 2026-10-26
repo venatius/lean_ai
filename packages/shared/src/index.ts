@@ -48,8 +48,8 @@ export type Progression={weightKg:number;reps:number;durationSeconds?:number;tem
 export type MuscleState={muscle:Muscle;weeklySets:number;recoveryPercent:number;hoursRemaining:number;state:'fresh'|'recovering'|'fatigued'};
 export interface DataAPI{
  list<T>(kind:RecordKind):Promise<T[]>;
- save<T>(kind:RecordKind,entityId:string,payload:T):Promise<void>;
- remove(kind:RecordKind,entityId:string):Promise<void>;
+ save<T>(kind:RecordKind,entityId:string,payload:T,expectedScope?:string):Promise<void>;
+ remove(kind:RecordKind,entityId:string,expectedScope?:string):Promise<void>;
  subscribe(listener:()=>void):()=>void;
  sync():Promise<SyncStatus>;
  getStatus():SyncStatus;
