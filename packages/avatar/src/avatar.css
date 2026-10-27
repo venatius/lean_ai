@@ -1,10 +1,15 @@
-.lean-avatar{margin:0;display:grid;justify-items:center;gap:var(--space-3,12px);color:var(--ink,#f4f5ee)}
+.lean-avatar{margin:0;display:grid;justify-items:center;gap:var(--space-3,12px);color:var(--ink,#f4eded)}
 .lean-avatar svg{display:block;width:100%;max-width:280px;height:auto;max-height:65vh}
-.lean-avatar-body{fill:var(--surface-raised,#242820);stroke:var(--line,#353c30);stroke-width:2}
-.lean-avatar-muscle{fill:var(--line,#353c30);stroke:var(--canvas,#10120f);stroke-width:2;stroke-linejoin:round}
-.lean-avatar-muscle[data-level=low]{fill:var(--muted,#b2baaa)}
-.lean-avatar-muscle[data-level=high]{fill:var(--accent,#c9ed87)}
-.lean-avatar-muscle[data-mode=recovery][data-state=fatigued]{fill:var(--danger,#ffb3a9)}
+.lean-avatar-body{fill:var(--surface-raised,#1d1115);stroke:var(--line,#5a2833);stroke-width:2}
+.lean-avatar-muscle{fill:var(--line,#5a2833);stroke:var(--canvas,#0f0809);stroke-width:2;stroke-linejoin:round}
+.lean-avatar-muscle[data-level=low]{fill:var(--muted,#ae9ca1)}
+.lean-avatar-muscle[data-level=high]{fill:var(--accent,#e8b3bf)}
+.lean-avatar-muscle[data-mode=recovery][data-state=fatigued]{fill:var(--danger,#b5566b)}
 .lean-avatar-muscle[role=button]{cursor:pointer}
-.lean-avatar-muscle[aria-pressed=true],.lean-avatar-muscle:focus-visible{stroke:var(--ink,#f4f5ee);stroke-width:3;outline:none}
-.lean-avatar figcaption{font-size:0.8rem;line-height:1.5;color:var(--muted,#b2baaa);max-width:32ch;text-align:center}
+.lean-avatar-muscle[aria-pressed=true],.lean-avatar-muscle:focus-visible{stroke:var(--ink,#f4eded);stroke-width:3;outline:none}
+.lean-avatar figcaption{font-size:0.8rem;line-height:1.5;color:var(--muted,#ae9ca1);max-width:32ch;text-align:center}
+
+.lean-avatar-muscle[data-mode=recovery][data-state=recovering]{fill:var(--rose,#b5566b)}
+.lean-avatar-muscle[data-mode=recovery][data-state=fatigued]{fill:var(--primary,#7b2f41)}
+.lean-avatar-muscle[data-mode=recovery][data-state=unknown]{fill:var(--surface-raised,#1d1115);stroke:var(--line,#5a2833);stroke-dasharray:3 2}
+.lean-avatar .lean-avatar-muscle[aria-pressed=true],.lean-avatar .lean-avatar-muscle[role=button]:focus-visible{stroke:var(--ink,#f4eded);stroke-width:3}

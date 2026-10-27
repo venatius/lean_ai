@@ -19,6 +19,20 @@ describe('recovery model',()=>{
  it('never double counts overlapping primary/secondary tags',()=>{expect(states([log()],[{...exercise,secondaryMuscles:['chest','triceps','triceps']}])[0].weeklySets).toBe(1);});
 });
 describe('original anatomical frontend',()=>{
+ it('distinguishes unknown recovery from logged fresh muscles without hiding selection',()=>{
+  const html=renderToStaticMarkup(<MuscleAvatar states={states([])} mode="recovery" observedMuscles={['chest']} selected="biceps" onSelect={()=>{}}/>);
+  expect(html).toMatch(/data-muscle="chest" data-state="fresh"/);
+  expect(html).toMatch(/data-muscle="biceps" data-state="unknown" data-level="none"/);
+  expect(html).toContain('aria-label="biceps: no logged effort; recovery unknown" aria-pressed="true"');
+  expect(html).not.toContain('biceps: 100%');
+ });
+ it('does not turn untrained volume or targeted modes into unknown recovery',()=>{
+  for(const mode of ['volume','targeted','live'] as const){
+   const html=renderToStaticMarkup(<MuscleAvatar states={states([])} mode={mode} observedMuscles={[]}/>);
+   expect(html).not.toContain('data-state="unknown"');
+   expect(html).not.toContain('recovery unknown');
+  }
+ });
  it('selects the same muscle by tap, Enter and Space; ignores other keys',()=>{
   const selected:string[]=[];
   const tree=MuscleAvatar({states:[],onSelect:m=>selected.push(m)});
