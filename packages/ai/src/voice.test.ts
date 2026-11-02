@@ -45,6 +45,9 @@ it('Live setup uses scoped token; tools remain proposals and interruption clears
   await ws.onmessage?.({ data: JSON.stringify({ toolCall: { functionCalls: [{ id: 'call', name: 'propose_action', args: { command: '{"type":"water","ml":250}' } }] }, serverContent: { interrupted: true } }) });
   expect(callbacks.proposal).toHaveBeenCalledWith({ type: 'water', ml: 250 });
   expect(sent.at(-1)).toContain('"executed":false'); expect(callbacks.interrupted).toHaveBeenCalled();
+  callbacks.proposal.mockReturnValueOnce('Remaining 400 kcal');
+  await ws.onmessage?.({data:JSON.stringify({toolCall:{functionCalls:[{id:'read',name:'propose_action',args:{command:'{"type":"read","subject":"macros"}'}}]}})});
+  expect(sent.at(-1)).toContain('"status":"read_only_result"');expect(sent.at(-1)).toContain('Remaining 400 kcal');expect(sent.at(-1)).toContain('"executed":false');
   live?.close(); expect(ws.close).toHaveBeenCalled();
 });
 it('native commands work without cloud, avoid executing mutations and clean listeners', async () => {
@@ -90,4 +93,11 @@ it('native local reads avoid cloud and closing suppresses late unknown-command r
   await vi.waitFor(() => expect(cloud).toHaveBeenCalled()); await voice.close();
   resolve?.({ ok: true, task: 'coach_text', provider: 'gemini', model: 'm', cached: false, result: { text: 'Late cloud answer', proposals: [{ type: 'water', ml: 100 }] } });
   await Promise.resolve(); expect(callbacks.proposal).not.toHaveBeenCalled(); expect(callbacks.text).toHaveBeenCalledTimes(1);
+});
+
+it('forwards the configured voice model and provider chain',async()=>{
+ const run=vi.fn(async()=>({ok:false,task:'voice_session',message:'Unavailable'}));
+ const providerOrder=['gemini'] as const,modelOrder=[{provider:'gemini' as const,model:'configured-live'}];
+ await connectLive({run,parseCommand} as unknown as AIAPI,events(),{providerOrder:[...providerOrder],modelOrder,summary:'compact'});
+ expect(run).toHaveBeenCalledWith(expect.objectContaining({task:'voice_session',providerOrder:['gemini'],modelOrder,input:{summary:'compact'}}));
 });
