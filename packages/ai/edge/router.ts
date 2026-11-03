@@ -1,13 +1,16 @@
 import {AIRequestSchema,DEFAULT_SETTINGS,type AIRequest,type AIResponse,type ProviderId} from '../../shared/src/index.ts';
 import {validateResponse} from '../src/validation.ts';
+export type LiveAdmission={requestsPerMinute:number;requestsPerDay:number;maxDurationSeconds:number;freeTierVerified:true};
 export interface StateStore {
+ /** Atomic owner lease and credential admission counters; never measured streaming usage. */
+ reserveLive?(owner:string,identity:string,dailyCap:number,admission:LiveAdmission):Promise<boolean>;
  reserve(owner:string,provider:string,cap:number,budget?:{tokens:number;limits:QuotaLimit[]}):Promise<boolean>;
  outcome(owner:string,provider:string,success:boolean,retryMs:number):Promise<void>;
  cached(owner:string,key:string):Promise<AIResponse|null>;
  cache(owner:string,key:string,response:AIResponse):Promise<void>;
 }
 export type QuotaLimit={key:string;requestsPerMinute?:number;requestsPerHour?:number;requestsPerDay?:number;tokensPerMinute?:number;tokensPerDay?:number};
-export type Provider={id:ProviderId;model:string;dailyCap:number;quotaLimits?:QuotaLimit[];maxOutputTokens?:number;estimateTokens?:(request:AIRequest)=>number;tasks:AIRequest['task'][];invoke:(request:AIRequest,signal:AbortSignal)=>Promise<{result:unknown;retryAfterMs?:number}>};
+export type Provider={id:ProviderId;model:string;dailyCap:number;liveAdmission?:LiveAdmission;quotaLimits?:QuotaLimit[];maxOutputTokens?:number;estimateTokens?:(request:AIRequest)=>number;tasks:AIRequest['task'][];invoke:(request:AIRequest,signal:AbortSignal)=>Promise<{result:unknown;retryAfterMs?:number}>};
 export class ProviderFailure extends Error {constructor(public status:number,public retryAfterMs=0){super('Provider unavailable');}}
 export function retryAfter(value:string|null,now=Date.now()):number {if(!value)return 0;const seconds=Number(value);return Number.isFinite(seconds)?Math.max(0,seconds*1000):Math.max(0,Date.parse(value)-now)||0;}
 export function createRouter(options:{providers:Provider[];store:StateStore;timeoutMs?:number;deadlineMs?:number;sleep?:(ms:number)=>Promise<void>;random?:()=>number}) {
@@ -26,16 +29,24 @@ export function createRouter(options:{providers:Provider[];store:StateStore;time
  for(const provider of selections) {
  const id=provider.id,identity=`${id}:${provider.model}`;
  if(identities.has(identity)||!provider.tasks.includes(r.task))continue;identities.add(identity);
- for(let attempt=0;attempt<2;attempt++){
+ for(let attempt=0;attempt<(r.task==='voice_session'?1:2);attempt++){
  if(deadline.aborted||requestSignal?.aborted)break;
  // Conservative request-byte/image/output budget, not a claim of measured provider tokens.
- const tokens=provider.estimateTokens?.(r)??new TextEncoder().encode(JSON.stringify({...r.input,imageBase64:undefined})).length+64+(r.input.imageBase64?8192:0)+(provider.maxOutputTokens??1500);
- if(!await options.store.reserve(owner,identity,provider.dailyCap,{tokens,limits:provider.quotaLimits??[]}))break;
+ const tokens=r.task==='voice_session'?0:provider.estimateTokens?.(r)??new TextEncoder().encode(JSON.stringify({...r.input,imageBase64:undefined})).length+64+(r.input.imageBase64?8192:0)+(provider.maxOutputTokens??1500);
+ if(r.task==='voice_session'){
+  if(!provider.liveAdmission||!options.store.reserveLive||!await options.store.reserveLive(owner,identity,provider.dailyCap,provider.liveAdmission))break;
+ }else if(!await options.store.reserve(owner,identity,provider.dailyCap,{tokens,limits:provider.quotaLimits??[]}))break;
+ if(deadline.aborted||requestSignal?.aborted)break;
  try {
  const signal=AbortSignal.any([deadline,...(requestSignal?[requestSignal]:[]),AbortSignal.timeout(options.timeoutMs??(r.task==='food_vision'?12000:8000))]);
- const result=await Promise.race([provider.invoke(r,signal),new Promise<never>((_,reject)=>{signal.addEventListener('abort',()=>reject(new ProviderFailure(504)),{once:true});})]);
+ let onAbort:()=>void=()=>{};
+ const cancellation=new Promise<never>((_,reject)=>{onAbort=()=>reject(new ProviderFailure(504));signal.addEventListener('abort',onAbort,{once:true});if(signal.aborted)onAbort();});
+ let result:Awaited<ReturnType<Provider['invoke']>>;
+ try {result=await Promise.race([cancellation,Promise.resolve().then(()=>{if(signal.aborted)throw new ProviderFailure(504);return provider.invoke(r,signal);})]);}
+ finally {signal.removeEventListener('abort',onAbort);}
  const response=validateResponse(r,{ok:true,task:r.task,provider:id,model:provider.model,cached:false,result:result.result});
  if(!response.ok)throw new ProviderFailure(422);
+ // For Live, success means credential issuance only, not a successful or metered stream.
  await options.store.outcome(owner,identity,true,0);
  // Derived cache availability must not discard a valid result or spend quota again.
  if(key){try{await options.store.cache(owner,key,response);}catch{/* A later request may regenerate an uncached result. */}}

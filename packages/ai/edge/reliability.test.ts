@@ -97,7 +97,7 @@ it.each(['gemini', 'gemini_lite', 'groq', 'openrouter', 'cloudflare'] as const)(
 });
 it('creates single-use constrained ephemeral credentials instead of exposing Gemini key', async () => {
   const fetcher = vi.fn(async () => new Response(JSON.stringify({ name: 'auth_tokens/synthetic-session' })));
-  const provider = configuredProvider({ id: 'gemini', model: 'configured-text', liveModel: 'configured-live', key: 'synthetic-server-credential', dailyCap: 10 }, fetcher);
+  const provider = configuredProvider({ id: 'gemini', model: 'configured-live', task:'voice_session', liveAdmission:{requestsPerMinute:1,requestsPerDay:10,maxDurationSeconds:600,freeTierVerified:true}, key: 'synthetic-server-credential', dailyCap: 10 }, fetcher);
   const response = await provider.invoke({ ...request, task: 'voice_session' }, AbortSignal.timeout(1000));
   expect(response.result).toMatchObject({ token: 'auth_tokens/synthetic-session', model: 'configured-live' });
   const body = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body));

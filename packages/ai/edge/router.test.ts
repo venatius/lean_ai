@@ -22,3 +22,18 @@ it('retains valid vision output without retrying a provider when derived cache s
  const router=createRouter({store:state,sleep:async()=>{},providers:[provider('gemini',async()=>{invokes++;return {result:{items:[{name:'banana',estimatedGrams:118,cookingMethod:'raw',confidence:.95}],questions:[]}};})]});
  expect((await router('owner',{...request,task:'food_vision',input:{imageBase64:'abc'}})).ok).toBe(true);expect(invokes).toBe(1);expect(reservations).toBe(1);expect(outcomes).toEqual([true]);
 });
+
+it('settles promptly if cancellation happens while atomic quota reservation is pending',async()=>{
+ const controller=new AbortController();let calls=0;const state=store();
+ state.reserve=async()=>{controller.abort();return true};
+ const router=createRouter({store:state,deadlineMs:30,sleep:async()=>{},providers:[provider('gemini',async()=>{calls++;return new Promise<never>(()=>{});})]});
+ const outcome=await Promise.race([router('owner',request,controller.signal),new Promise<'hung'>(resolve=>setTimeout(()=>resolve('hung'),100))]);
+ expect(outcome).not.toBe('hung');expect(calls).toBe(0);
+});
+
+it('does not miss cancellation raised synchronously inside a provider invocation',async()=>{
+ const controller=new AbortController();let calls=0;
+ const router=createRouter({store:store(),deadlineMs:30,sleep:async()=>{},providers:[provider('gemini',async()=>{calls++;controller.abort();return new Promise<never>(()=>{});})]});
+ const outcome=await Promise.race([router('owner',request,controller.signal),new Promise<'hung'>(resolve=>setTimeout(()=>resolve('hung'),100))]);
+ expect(outcome).not.toBe('hung');expect(outcome).toMatchObject({ok:false});expect(calls).toBe(1);
+});
