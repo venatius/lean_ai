@@ -1,10 +1,20 @@
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
+  Strict-Transport-Security: max-age=31536000
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=()
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' blob: https://your-project-ref.supabase.co wss://your-project-ref.supabase.co https://world.openfoodfacts.org https://world.openfoodfacts.net https://raw.githubusercontent.com wss://generativelanguage.googleapis.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-1DHjT6gzEKJqgmqmrlYp4RXoo4zjzwN+qtJant1H9y0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' blob: https://your-project-ref.supabase.co wss://your-project-ref.supabase.co https://world.openfoodfacts.org https://world.openfoodfacts.net https://raw.githubusercontent.com wss://generativelanguage.googleapis.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
 /sw.js
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/
+  Cache-Control: no-cache
+/site.webmanifest
+  Cache-Control: no-cache
+/404.html
+  X-Robots-Tag: noindex
