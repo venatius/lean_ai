@@ -1,6 +1,23 @@
 import {VoiceToolSchema,type VoiceTool} from '@lean/shared';
+const units=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+const tens=['twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+/** Speech services return words, spoken units and polite openings. Turn them into the typed form. */
+function spoken(text:string):string {
+ return text.replace(/^(?:(?:hey |ok |okay )?lean,? )?(?:(?:can|could) you )?(?:please )?/,'').replace(/ please$/,'')
+  .replace(new RegExp(`\\b(${tens.join('|')})(?:[ -](${units.slice(1,10).join('|')}))?\\b`,'g'),(_,t:string,u?:string)=>String((tens.indexOf(t)+2)*10+(u?units.indexOf(u):0)))
+  .replace(new RegExp(`\\b(${units.join('|')})\\b`,'g'),x=>String(units.indexOf(x)))
+  .replace(/(\d+(?:\.\d+)?)(kg|km|ml|g)\b/g,'$1 $2').replace(/\b(?:kilos?|kgs|kilograms?)\b/g,'kg').replace(/\b(?:k|kms|kilomet(?:er|re)s?)\b/g,'km').replace(/\bmins?\b/g,'minutes').replace(/\b1 hour\b/g,'60 minutes').replace(/\ban hour\b/g,'60 minutes').replace(/\b(\d+) hours\b/g,(_,n:string)=>`${Number(n)*60} minutes`).replace(/\bmillilit(?:er|re)s?\b/g,'ml');
+}
+const moves:Record<string,string>={run:'run',ran:'run',running:'run',jog:'run',jogged:'run',swim:'swim',swam:'swim',swimming:'swim',walk:'walk',walked:'walk',walking:'walk',cycle:'cycle',cycled:'cycle',cycling:'cycle',ride:'cycle',padel:'padel',paddleboard:'paddleboard',paddleboarded:'paddleboard',paddleboarding:'paddleboard',tennis:'tennis',football:'football',basketball:'basketball',hike:'hike',hiked:'hike',hiking:'hike',row:'row',rowed:'row',rowing:'row'};
+function activity(t:string):unknown {
+ const word=Object.keys(moves).join('|');
+ let m=t.match(new RegExp(`^(?:i (?:just )?)?(?:log|record|add|did|went)? ?(?:a |an )?(?:(\\d+(?:\\.\\d+)?) km )?(${word})(?: (\\d+(?:\\.\\d+)?) km)? (?:in|for) (\\d+(?:\\.\\d+)?) minutes$`));
+ if(m)return {type:'log_activity',activity:moves[m[2]],minutes:Number(m[4]),...(m[1]??m[3]?{distanceKm:Number(m[1]??m[3])}:{})};
+ m=t.match(new RegExp(`^(?:i (?:just )?)?(?:log|record|add|did|played) (?:(\\d+(?:\\.\\d+)?) minutes of )?(${word})(?: for (\\d+(?:\\.\\d+)?) minutes)?$`));
+ return m&&(m[1]??m[3])?{type:'log_activity',activity:moves[m[2]],minutes:Number(m[1]??m[3])}:null;
+}
 export function parseCommand(text:string):VoiceTool {
- const t=text.toLowerCase().trim().replace(/[’]/g,"'").replace(/[?!.]$/,''); let result:unknown={type:'unknown'}; let m:RegExpMatchArray|null;
+ const t=spoken(text.toLowerCase().trim().replace(/[’]/g,"'").replace(/[?!.]$/,'')); let result:unknown={type:'unknown'}; let m:RegExpMatchArray|null;
  if (/\b(and|then|or|not|don't log)\b/.test(t)) return {type:'unknown'};
  if (/^(switch (my equipment )?to|use) (home|gym)( equipment)?$/.test(t)||/^train at (the )?(home|gym) today$/.test(t)) result={type:'switch_equipment',equipmentId:t.includes('home')?'HOME':'GYM'};
  else if ((m=t.match(/^(?:log|add|i drank) (\d+(?:\.\d+)?) (ml|litre|litres|liter|liters)(?: of)? water$/))) result={type:'water',ml:Number(m[1])*(m[2]==='ml'?1:1000)};
@@ -14,5 +31,8 @@ export function parseCommand(text:string):VoiceTool {
  else if ((m=t.match(/^(?:log(?: a set of)?|record|add) (\d+) reps at (\d+(?:\.\d+)?) kg$/))) result={type:'log_set',reps:Number(m[1]),weightKg:Number(m[2])};
  else if ((m=t.match(/^(?:log|record) (\d+) seconds(?: at (\d+(?:\.\d+)?) kg)?$/))) result={type:'log_set',reps:1,durationSeconds:Number(m[1]),weightKg:Number(m[2]??0)};
  else if (/^(i don't have this exercise equipment|swap this exercise for an alternative)$/.test(t)) result={type:'swap_exercise'};
+ else if (/^(?:what is|what's|show|show me|read) (?:my|this) week(?:'s plan)?$|^what should i do this week$/.test(t)) result={type:'read',subject:'week'};
+ else if (/^what should i eat(?: today| next)?$|^(?:what is|what's|show|show me) (?:my |today's )?(?:meal plan|meals)(?: today)?$/.test(t)) result={type:'read',subject:'meals'};
+ else result=activity(t)??result;
  const parsed=VoiceToolSchema.safeParse(result); return parsed.success?parsed.data:{type:'unknown'};
 }

@@ -1,6 +1,8 @@
 import type { FoodEntry,Profile,Settings,WorkoutAPI,WeightEntry,SetLog,Exercise } from '@lean/shared';
 import { dayKey } from './model';
-export function nutritionTargets(workout:WorkoutAPI,profile:Profile,settings:Settings){const t=workout.calculateTargets(profile),adjustment=settings.calorieAdjustmentKcal??0;const kcal=Math.max(t.protein*4+t.fat*9,t.kcal+adjustment);return {...t,kcal,carbs:Math.max(0,(kcal-t.protein*4-t.fat*9)/4)}}
+export function nutritionTargets(workout:WorkoutAPI,profile:Profile,settings:Settings){const t=workout.calculateTargets(profile),adjustment=settings.calorieAdjustmentKcal??0;const kcal=Math.max(t.protein*4+t.fat*9,t.kcal+adjustment);
+ // calculateTargets returns the fat minimum. Aim for a quarter of calories, inside the 20–35% adult range, when there is room.
+ const fat=Math.max(t.fat,Math.min(Math.round(kcal*.25/9),Math.floor((kcal-t.protein*4)/9)));return {...t,kcal,fat,carbs:Math.max(0,(kcal-t.protein*4-fat*9)/4)}}
 export function weekKey(date=new Date()){const d=new Date(date);d.setDate(d.getDate()-(d.getDay()+6)%7);return dayKey(d)}
 export function dailyWeights(entries:WeightEntry[]){const byDay=new Map<string,number[]>();for(const w of entries){const day=dayKey(w.occurredAt);byDay.set(day,[...(byDay.get(day)??[]),w.weightKg])}return [...byDay].sort(([a],[b])=>a.localeCompare(b)).map(([day,values])=>({day,value:values.reduce((a,b)=>a+b,0)/values.length}))}
 export function calorieWeek(foods:FoodEntry[],at=new Date()){return Array.from({length:7},(_,i)=>{const date=new Date(at);date.setDate(date.getDate()-6+i);const day=dayKey(date),entries=foods.filter(e=>dayKey(e.occurredAt)===day);return {day,kcal:entries.reduce((n,e)=>n+e.nutrients.kcal,0),count:entries.length}})}

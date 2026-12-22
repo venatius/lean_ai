@@ -16,14 +16,27 @@ export const NutrientsSchema=z.object({kcal:z.number().nonnegative(),protein:z.n
 export const FoodProductSchema=z.object({id:z.string(),name:z.string(),barcode:z.string().optional(),per100g:NutrientsSchema,source:z.enum(['USDA','OpenFoodFacts','manual']),sourceId:z.string(),updatedAt:z.string().datetime()});export type FoodProduct=z.infer<typeof FoodProductSchema>;
 export const FoodEntrySchema=z.object({id:z.string(),productId:z.string().optional(),name:z.string().min(1),grams:z.number().positive().max(5000),nutrients:NutrientsSchema,meal:z.enum(['Breakfast','Lunch','Dinner','Snack']),source:z.string(),confidence:z.enum(['weighed','estimated','manual']),fruitVegServings:z.number().nonnegative(),occurredAt:z.string().datetime(),photoId:z.string().optional()});export type FoodEntry=z.infer<typeof FoodEntrySchema>;
 export const ReadinessSchema=z.object({id:z.string(),sleepHours:z.number().min(0).max(16),soreness:z.number().int().min(1).max(5),energy:z.number().int().min(1).max(5),occurredAt:z.string().datetime()});export type Readiness=z.infer<typeof ReadinessSchema>;
-export const WeightEntrySchema=z.object({id:z.string(),weightKg:z.number().min(35).max(250),occurredAt:z.string().datetime()});export type WeightEntry=z.infer<typeof WeightEntrySchema>;
+export const WeightEntrySchema=z.object({id:z.string(),weightKg:z.number().min(35).max(250),waistCm:z.number().min(40).max(200).optional(),occurredAt:z.string().datetime()});export type WeightEntry=z.infer<typeof WeightEntrySchema>;
+export const ACTIVITY_TYPES=['run','walk','cycle','swim','padel','paddleboard','tennis','football','basketball','hike','row','other'] as const;
+export const ActivityTypeSchema=z.enum(ACTIVITY_TYPES);export type ActivityType=z.infer<typeof ActivityTypeSchema>;
+export const PHYSIQUE_FOCUS=['balanced','lean_athletic','v_taper','lower_body'] as const;
+/** Optional choices. Absent means the user has not tuned the plan yet. */
+export const TrainingPreferencesSchema=z.object({
+ focus:z.enum(PHYSIQUE_FOCUS),
+ activities:z.array(z.object({type:ActivityTypeSchema,perWeek:z.number().int().min(1).max(7)})).max(6),
+ mobilityDays:z.number().int().min(0).max(7),mobilityMinutes:z.number().int().min(5).max(30),mobilityFocus:z.enum(['full_body','posture','hips','upper_body']),
+ restingExercises:z.array(z.object({id:z.string().min(1),until:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)})).max(30).default([]),
+ easyUntil:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
+});export type TrainingPreferences=z.infer<typeof TrainingPreferencesSchema>;
+export const MealPreferencesSchema=z.object({diet:z.enum(['any','no_pork','pescatarian','vegetarian','vegan']),mealsPerDay:z.number().int().min(3).max(5),avoid:z.array(z.string().trim().min(1).max(60)).max(30)});export type MealPreferences=z.infer<typeof MealPreferencesSchema>;
 export const ProviderIdSchema=z.enum(['gemini','gemini_lite','groq','openrouter','cloudflare']);export type ProviderId=z.infer<typeof ProviderIdSchema>;
 export const ModelSelectionSchema=z.object({provider:ProviderIdSchema,model:z.string().min(1).max(200)}).strict();export type ModelSelection=z.infer<typeof ModelSelectionSchema>;
 export const AITaskSchema=z.enum(['food_vision','coach_text','voice_session','stt','tts']);export type AITask=z.infer<typeof AITaskSchema>;
 export const AIRequestSchema=z.object({id:z.string(),task:AITaskSchema,input:z.object({text:z.string().max(12000).optional(),imageBase64:z.string().max(4000000).optional(),imageHash:z.string().max(128).optional(),hint:z.string().max(1000).optional(),summary:z.string().max(5000).optional()}),accountScope:z.string().min(1).max(200).optional(),providerOrder:z.array(ProviderIdSchema).max(5).optional(),modelOrder:z.array(ModelSelectionSchema).max(12).optional(),bypassCache:z.boolean().optional(),neverSendPhotos:z.boolean().default(false)});export type AIRequest=z.infer<typeof AIRequestSchema>;
 export const VisionResultSchema=z.object({items:z.array(z.object({name:z.string().min(1).max(120),estimatedGrams:z.number().positive().max(5000),cookingMethod:z.string().max(120),confidence:z.number().min(0).max(1)})).max(30),questions:z.array(z.string().max(250)).max(5)});export type VisionResult=z.infer<typeof VisionResultSchema>;
 export const VoiceToolSchema=z.discriminatedUnion('type',[
- z.object({type:z.literal('read'),subject:z.enum(['macros','plan','recovery','streak'])}),
+ z.object({type:z.literal('read'),subject:z.enum(['macros','plan','recovery','streak','week','meals'])}),
+ z.object({type:z.literal('log_activity'),activity:ActivityTypeSchema,minutes:z.number().positive().max(1440),distanceKm:z.number().positive().max(500).optional()}),
  z.object({type:z.literal('log_set'),reps:z.number().int().min(1).max(100),durationSeconds:z.number().int().min(1).max(3600).optional(),weightKg:z.number().min(0).max(500)}),
  z.object({type:z.literal('log_food'),name:z.string().min(1),grams:z.number().positive().max(5000)}),
  z.object({type:z.literal('water'),ml:z.number().positive().max(5000)}),
@@ -35,7 +48,7 @@ export const CoachResultSchema=z.object({text:z.string().min(1).max(12000),propo
 export const AIResponseSchema=z.discriminatedUnion('ok',[
  z.object({ok:z.literal(true),task:AITaskSchema,provider:ProviderIdSchema,model:z.string(),cached:z.boolean(),result:z.union([VisionResultSchema,CoachResultSchema,z.object({text:z.string()}),z.object({token:z.string(),expiresAt:z.string(),model:z.string()})])}),
  z.object({ok:z.literal(false),task:AITaskSchema,code:z.enum(['unconfigured','unavailable','privacy','invalid','unauthorized']),message:z.string(),retryAfterMs:z.number().nonnegative().optional()})]);export type AIResponse=z.infer<typeof AIResponseSchema>;
-export const SettingsSchema=z.object({id:z.literal('settings'),activeEquipment:z.enum(['HOME','GYM']),autoSwitchEnabled:z.boolean(),autoSwitchDate:z.string(),neverSendPhotos:z.boolean(),voiceEnabled:z.boolean(),restSeconds:z.number().int().min(10).max(600),providerOrder:z.record(AITaskSchema,z.array(ProviderIdSchema)),modelOrder:z.record(AITaskSchema,z.array(ModelSelectionSchema).max(12)).optional(),strengthGoals:z.record(z.string().min(1).max(200),z.number().positive().max(10)).optional(),calorieAdjustmentKcal:z.number().int().min(-1000).max(1000).optional(),calorieAdjustmentWeek:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),paidFallbackEnabled:z.literal(false)});export type Settings=z.infer<typeof SettingsSchema>;
+export const SettingsSchema=z.object({id:z.literal('settings'),activeEquipment:z.enum(['HOME','GYM']),autoSwitchEnabled:z.boolean(),autoSwitchDate:z.string(),neverSendPhotos:z.boolean(),voiceEnabled:z.boolean(),restSeconds:z.number().int().min(10).max(600),providerOrder:z.record(AITaskSchema,z.array(ProviderIdSchema)),modelOrder:z.record(AITaskSchema,z.array(ModelSelectionSchema).max(12)).optional(),strengthGoals:z.record(z.string().min(1).max(200),z.number().positive().max(10)).optional(),calorieAdjustmentKcal:z.number().int().min(-1000).max(1000).optional(),calorieAdjustmentWeek:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),trainingPreferences:TrainingPreferencesSchema.optional(),mealPreferences:MealPreferencesSchema.optional(),paidFallbackEnabled:z.literal(false)});export type Settings=z.infer<typeof SettingsSchema>;
 export const DEFAULT_SETTINGS:Settings={id:'settings',activeEquipment:'HOME',autoSwitchEnabled:false,autoSwitchDate:'2026-10-24',neverSendPhotos:false,voiceEnabled:false,restSeconds:90,paidFallbackEnabled:false,providerOrder:{food_vision:['gemini','gemini_lite','openrouter','cloudflare'],coach_text:['gemini','gemini_lite','groq','openrouter','cloudflare'],voice_session:['gemini'],stt:[],tts:[]}};
 export const RECORD_KINDS=['profile','equipment','plan','set','food','weight','water','readiness','settings','workout','cardio','exercise','saved_meal','photo','correction','chat','product'] as const;
 export const RecordSchema=z.object({id:z.string().uuid(),entityId:z.string().min(1),kind:z.enum(RECORD_KINDS),ownerId:z.string().min(1),deviceId:z.string().min(1),createdAt:z.string().datetime(),baseId:z.string().uuid().nullable(),payload:z.unknown(),deleted:z.boolean(),synced:z.boolean()});export type LeanRecord=z.infer<typeof RecordSchema>;
@@ -73,7 +86,7 @@ export interface DataAPI{
 export interface WorkoutAPI{
  exercises:Exercise[];defaultEquipment:EquipmentProfile[];
  calculateTargets(profile:Profile):NutritionTargets;
- generatePlan(profile:Profile,equipment:EquipmentProfile,options?:{dayIndex?:number;week?:number;readiness?:Readiness;history?:SetLog[]}):WorkoutPlan;
+ generatePlan(profile:Profile,equipment:EquipmentProfile,options?:{dayIndex?:number;week?:number;readiness?:Readiness;history?:SetLog[];focus?:TrainingPreferences['focus'];avoid?:string[];easy?:boolean}):WorkoutPlan;
  isFeasible(exercise:Exercise,equipment:EquipmentProfile):boolean;
  alternatives(exerciseId:string,equipment:EquipmentProfile,custom?:Exercise[]):Exercise[];
  suggestProgression(exercise:Exercise,logs:SetLog[],equipment:EquipmentProfile):Progression;
@@ -105,6 +118,7 @@ export const PersonalCoachContextSchema=z.object({
  targets:z.object({bmr:z.number(),tdee:z.number(),kcal:z.number(),protein:z.number(),carbs:z.number(),fat:z.number()}).nullable(),
  currentPlan:z.string().max(1000).nullable(),equipment:z.string().max(600),limitations:z.string().max(2000),preferences:z.string().max(600),
  recentSets:z.array(z.string().max(250)).max(12),recentFood:z.array(z.string().max(250)).max(7),recentWeights:z.array(z.string().max(100)).max(14),recentReadiness:z.array(z.string().max(150)).max(7),
+ recentActivities:z.array(z.string().max(160)).max(8).optional(),weekPlan:z.string().max(700).optional(),
  recovery:z.string().max(600),recentChat:z.array(z.object({role:z.enum(['user','assistant']),text:z.string().max(500)}).strict()).max(6),
  coverage:z.string().max(500),unknowns:z.array(z.string().max(120)).max(10)
 }).strict();

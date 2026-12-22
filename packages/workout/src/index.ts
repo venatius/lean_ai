@@ -1,7 +1,12 @@
-import { EquipmentProfileSchema, ExerciseSchema, MUSCLES, ProfileSchema, ReadinessSchema, SetLogSchema, WeightEntrySchema, WorkoutPlanSchema, type EquipmentProfile, type Exercise, type Muscle, type Pattern, type Profile, type Readiness, type SetLog, type WeightEntry, type WorkoutAPI, type PlannedExercise } from '@lean/shared';
+import { EquipmentProfileSchema, ExerciseSchema, MUSCLES, ProfileSchema, ReadinessSchema, SetLogSchema, WeightEntrySchema, WorkoutPlanSchema, type EquipmentProfile, type Exercise, type Muscle, type Pattern, type Profile, type Readiness, type SetLog, type WeightEntry, type WorkoutAPI, type PlannedExercise, type TrainingPreferences } from '@lean/shared';
 import { defaultEquipment, exercises } from './catalog';
+import { focusMuscles } from './activities';
 
 export { exercises, defaultEquipment } from './catalog';
+export * from './activities';
+export * from './mobility';
+export * from './review';
+type Tuning={focus?:TrainingPreferences['focus'];avoid?:string[]};
 
 const clamp = (value:number, low:number, high:number) => Math.max(low,Math.min(high,value));
 const rounded = (value:number, step:number) => Math.round(value/step)*step;
@@ -136,18 +141,18 @@ function planPatterns(days:number,dayIndex:number):Pattern[] {
  const kind=split(days), schedule=rotation[kind];
  return schedule[dayIndex%schedule.length];
 }
-export function generatePlan(profile:Profile,equipment:EquipmentProfile,options:{dayIndex?:number;week?:number;readiness?:Readiness;history?:SetLog[]}={}) {
+export function generatePlan(profile:Profile,equipment:EquipmentProfile,options:{dayIndex?:number;week?:number;readiness?:Readiness;history?:SetLog[];easy?:boolean}&Tuning={}) {
  const p=ProfileSchema.parse(profile), gear=EquipmentProfileSchema.parse(equipment);
  const dayIndex=options.dayIndex??0, week=options.week??1;
  if(!Number.isInteger(dayIndex)||dayIndex<0||dayIndex>=p.daysPerWeek||!Number.isInteger(week)||week<1) throw new RangeError('Invalid training day or week');
  const history=(options.history??[]).map(log=>SetLogSchema.parse(log));
  const factor=options.readiness?readinessFactor(options.readiness):1;
- const deload=week%7===0 || performanceStalled(history);
+ const deload=week%7===0 || !!options.easy || performanceStalled(history);
  const warnings:string[]=[];
- if(deload) warnings.push('Deload: lower hard sets after six weeks or a performance stall. Confirm recovery and technique.');
+ if(deload) warnings.push(options.easy?'Easier week: fewer hard sets, as you approved.':'Deload: lower hard sets after six weeks or a performance stall. Confirm recovery and technique.');
  if(gear.id==='HOME') warnings.push('Home limits: quads, glutes and hamstrings may outgrow 12 kg per hand. Use split squats, single-leg hinges and controlled tempo; gym loading may eventually be needed.');
  if(p.limitations.trim()) warnings.push('Only explicit exclude:exercise:id, exclude:pattern:id and exclude:muscle:id entries are enforced. Review other injury or limitation text before training.');
- const schedule=weeklySchedule(p,gear,history);
+ const schedule=weeklySchedule(p,gear,history,options);
  if(gear.id==='GYM'&&history.some(log=>log.equipmentId==='HOME')) warnings.push('Equipment switch review: history remains linked by pattern. Different machines/implements need a manual load check; review the new plan once before training.');
  const patterns=schedule[dayIndex].map(ex=>ex.pattern);
  const planned:PlannedExercise[]=[];
@@ -165,13 +170,15 @@ export function generatePlan(profile:Profile,equipment:EquipmentProfile,options:
  // Readiness can raise the allocation: trim the final prescription as well.
  const minutes=()=>5+planned.length+planned.reduce((n,item)=>n+item.sets*(item.restSeconds+45)/60,0);
  while(minutes()>p.sessionMinutes){const item=[...planned].reverse().sort((a,b)=>b.sets-a.sets).find(item=>item.sets>1);if(item)item.sets--;else if(planned.length)planned.pop();else break;}
- const weekly=estimatedWeeklySets(p,gear,history);
+ const weekly=estimatedWeeklySets(p,gear,history,options);
  for(const [muscle,sets] of Object.entries(weekly)) if(sets<10||sets>20) warnings.push(`${muscle}: approximately ${sets} equivalent weekly sets; review the 10–20 target with this schedule/inventory without editing.`);
  return WorkoutPlanSchema.parse({id:`plan-${gear.id}-${week}-${dayIndex}`,name:`${split(p.daysPerWeek).replaceAll('_',' ')} ${dayIndex+1}`,equipmentId:gear.id,dayIndex,week,exercises:planned,warnings:[...new Set(warnings)],createdAt:new Date().toISOString()});
 }
 
-function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[]):Exercise[][] {
- const available=exercises.filter(ex=>isFeasible(ex,gear)&&!excluded(ex,profile.limitations));
+function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[],tuning:Tuning={}):Exercise[][] {
+ const allowed=exercises.filter(ex=>isFeasible(ex,gear)&&!excluded(ex,profile.limitations)),resting=new Set(tuning.avoid??[]);
+ // Rest an exercise only when another one still trains the same pattern and muscle.
+ const available=allowed.filter(ex=>!resting.has(ex.id)||!allowed.some(other=>!resting.has(other.id)&&other.pattern===ex.pattern&&overlap(other,ex)>0));
  const covered=new Set<Muscle>();
  const schedule=Array.from({length:profile.daysPerWeek},(_,day)=>{
   const kind=split(profile.daysPerWeek);
@@ -197,11 +204,11 @@ function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[]):
   }
   return main;
  });
- allocateSchedule(schedule,profile.sessionMinutes);
+ allocateSchedule(schedule,profile.sessionMinutes,focusMuscles[tuning.focus??'balanced']);
  return schedule;
 }
 const setAllocationCache=new WeakMap<Exercise[][],Map<string,number>>();
-function allocateSchedule(schedule:Exercise[][],sessionMinutes:number):void {
+function allocateSchedule(schedule:Exercise[][],sessionMinutes:number,focus:Muscle[]):void {
  const entries=schedule.flat(), unique=[...new Set(entries)];
  const allocation=new Map(unique.map(item=>[item.id,1]));
  const totals=()=>Object.fromEntries(MUSCLES.map(m=>[m,entries.reduce((n,item)=>n+(allocation.get(item.id)??1)*(item.primaryMuscles.includes(m)?1:item.secondaryMuscles.includes(m)?.5:0),0)])) as Record<Muscle,number>;
@@ -209,7 +216,7 @@ function allocateSchedule(schedule:Exercise[][],sessionMinutes:number):void {
   const current=totals();
   const candidate=unique.filter(item=>(allocation.get(item.id)??1)<10&&schedule.every(day=>!day.includes(item)||5+day.length+day.reduce((n,ex)=>n+((allocation.get(ex.id)??1)+(ex===item?1:0))*((ex.pattern==='squat'||ex.pattern==='hinge'?120:90)+45)/60,0)<=sessionMinutes)).map(item=>{
    const freq=entries.filter(e=>e.id===item.id).length;
-   const gain=MUSCLES.reduce((n,m)=>{const contribution=(item.primaryMuscles.includes(m)?1:item.secondaryMuscles.includes(m)?.5:0)*freq;return n+Math.min(Math.max(0,10-current[m]),contribution)-Math.max(0,current[m]+contribution-20)*3;},0);
+   const gain=MUSCLES.reduce((n,m)=>{const contribution=(item.primaryMuscles.includes(m)?1:item.secondaryMuscles.includes(m)?.5:0)*freq;return n+Math.min(Math.max(0,(focus.includes(m)?15:10)-current[m]),contribution)*(focus.includes(m)?1.5:1)-Math.max(0,current[m]+contribution-20)*3;},0);
    return {item,gain};
   }).sort((a,b)=>b.gain-a.gain)[0];
   if(!candidate||candidate.gain<=0)break;
@@ -220,9 +227,9 @@ function allocateSchedule(schedule:Exercise[][],sessionMinutes:number):void {
 function allocatedSets(ex:Exercise,schedule:Exercise[][]):number {
  return setAllocationCache.get(schedule)?.get(ex.id)??1;
 }
-export function estimatedWeeklySets(profile:Profile,gear:EquipmentProfile,history:SetLog[]=[]):Record<Muscle,number> {
+export function estimatedWeeklySets(profile:Profile,gear:EquipmentProfile,history:SetLog[]=[],tuning:Tuning={}):Record<Muscle,number> {
  const sums=Object.fromEntries(MUSCLES.map(m=>[m,0])) as Record<Muscle,number>;
- const schedule=weeklySchedule(profile,gear,history);
+ const schedule=weeklySchedule(profile,gear,history,tuning);
  for(const day of schedule) for(const ex of day) {
   const sets=allocatedSets(ex,schedule);
   for(const muscle of ex.primaryMuscles) sums[muscle]+=sets;

@@ -116,3 +116,5 @@ export function hiddenCalorieQuestions(result:VisionResult):string[] {
  if(vision.items.some(i=>/salad/i.test(i.name))&&!vision.items.some(i=>/dressing|sauce/i.test(i.name)))questions.push('Was dressing or sauce added? Add its name and amount.');
  return [...new Set(questions)].slice(0,7);
 }
+
+export * from './meals';

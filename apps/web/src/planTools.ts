@@ -1,0 +1,73 @@
+import { activityInfo, buildWeek, DEFAULT_PREFERENCES, focusMuscles, nextActivity, type ActivityLog, type ActivityTarget, type WeekItem } from '@lean/workout';
+import { DEFAULT_MEAL_PREFERENCES, type PlannedMeal } from '@lean/food';
+import type { ActivityType, Profile, Settings, TrainingPreferences } from '@lean/shared';
+import { dayKey, type Cardio, type SavedMeal, type Session, type Snapshot } from './model';
+import { weekKey } from './metrics';
+
+export { focusMuscles };
+export const trainingPreferences=(settings:Settings):TrainingPreferences=>settings.trainingPreferences??DEFAULT_PREFERENCES;
+export const mealPreferences=(settings:Settings)=>settings.mealPreferences??DEFAULT_MEAL_PREFERENCES;
+/** Options for the plan generator that come from approved preferences. */
+export function planTuning(settings:Settings,today=dayKey()){
+ const p=trainingPreferences(settings);
+ return {focus:p.focus,avoid:p.restingExercises.filter(x=>x.until>=today).map(x=>x.id),easy:!!p.easyUntil&&p.easyUntil>=today};
+}
+/** Earlier logs only have a typed name, so recognise the obvious ones. */
+export function activityType(row:Cardio):ActivityType|'mobility' {
+ if(row.type)return row.type;
+ const name=row.name.toLowerCase();
+ return /run|jog/.test(name)?'run':/swim/.test(name)?'swim':/cycl|bike/.test(name)?'cycle':/walk/.test(name)?'walk':/paddle.?board|\bsup\b/.test(name)?'paddleboard':/padel|paddle/.test(name)?'padel':/hik/.test(name)?'hike':/tennis/.test(name)?'tennis':/football|soccer/.test(name)?'football':/basketball/.test(name)?'basketball':/row/.test(name)?'row':'other';
+}
+export const activityLogs=(rows:Cardio[]):ActivityLog[]=>rows.map(x=>({type:activityType(x),minutes:x.minutes,distanceKm:x.distanceKm,effort:x.effort,occurredAt:x.occurredAt}));
+export const mobilityDone=(rows:Cardio[])=>rows.filter(x=>activityType(x)==='mobility').length;
+export const amountLabel=(x:ActivityTarget)=>x.distanceKm!==undefined?`${x.distanceKm} km`:`${x.minutes} min`;
+export type WeekView={date:string;isToday:boolean;isPast:boolean;items:{item:WeekItem;done:boolean;label:string;detail:string}[]}[];
+/** This Monday-to-Sunday plan with what was actually logged on each day. */
+export function weekView(s:Pick<Snapshot,'settings'|'sessions'|'cardio'>,profile:Profile,at=new Date()):WeekView {
+ const preferences=trainingPreferences(s.settings),monday=new Date(`${weekKey(at)}T12:00`),today=dayKey(at),logs=activityLogs(s.cardio);
+ const week:WeekView=buildWeek(profile,preferences).map(day=>{
+  const d=new Date(monday);d.setDate(d.getDate()+day.weekday);const date=dayKey(d);
+  const strength=s.sessions.filter((x:Session)=>x.endedAt&&dayKey(x.startedAt)===date).length,moves=s.cardio.filter(x=>dayKey(x.occurredAt)===date).map(activityType);
+  return {date,isToday:date===today,isPast:date<today,items:day.items.map(item=>{
+   if(item.kind==='strength')return {item,done:strength>0,label:'Strength',detail:`${profile.sessionMinutes} min`};
+   if(item.kind==='mobility')return {item,done:moves.includes('mobility'),label:'Mobility',detail:`${preferences.mobilityMinutes} min`};
+   return {item,done:moves.includes(item.type),label:activityInfo[item.type].label,detail:amountLabel(nextActivity(item.type,logs,at))};
+  })};
+ });
+ // Training on another day moves the session: show it where it happened and clear one open slot.
+ const same=(a:WeekItem,b:WeekItem)=>a.kind===b.kind&&(a.kind!=='activity'||b.kind!=='activity'||a.type===b.type);
+ for(const day of week){
+  const extras:WeekView[number]['items']=[];
+  const add=(item:WeekItem,label:string,detail:string)=>{if(!day.items.some(x=>same(x.item,item)))extras.push({item,label,detail,done:true})};
+  if(s.sessions.some(x=>x.endedAt&&dayKey(x.startedAt)===day.date))add({kind:'strength',session:0,legs:false},'Strength','Moved here');
+  for(const type of new Set(s.cardio.filter(x=>dayKey(x.occurredAt)===day.date).map(activityType)))if(type==='mobility')add({kind:'mobility'},'Mobility','Extra');else add({kind:'activity',type},activityInfo[type].label,'Logged');
+  for(const extra of extras){
+   const open=week.filter(d=>d.items.some(x=>!x.done&&same(x.item,extra.item))),slot=open.find(d=>d.isPast)??open.at(-1);
+   if(slot)slot.items.splice(slot.items.findIndex(x=>!x.done&&same(x.item,extra.item)),1);
+   day.items.push(extra);
+  }
+ }
+ return week;
+}
+type WeekLogs=Pick<Snapshot,'sessions'|'cardio'>;
+/** Counts sessions, not weekdays, so moving a workout to another day still counts. */
+export function weekProgress(s:WeekLogs,settings:Settings,profile:Profile,week=weekKey()){
+ const p=trainingPreferences(settings),inWeek=(date:string)=>weekKey(new Date(date))===week;
+ const cardio=s.cardio.filter(x=>inWeek(x.occurredAt)).map(activityType);
+ const parts=[{label:'Strength',done:s.sessions.filter(x=>x.endedAt&&inWeek(x.startedAt)).length,goal:profile.daysPerWeek},
+  ...p.activities.map(x=>({label:activityInfo[x.type].label,done:cardio.filter(t=>t===x.type).length,goal:x.perWeek})),
+  {label:'Mobility',done:cardio.filter(t=>t==='mobility').length,goal:p.mobilityDays}].filter(x=>x.goal>0);
+ const goal=parts.reduce((n,x)=>n+x.goal,0),done=parts.reduce((n,x)=>n+Math.min(x.goal,x.done),0);
+ return {parts,goal,done,percent:goal?done/goal*100:0};
+}
+/** Weeks in a row at 70% or more. Rest days never break it, and an unfinished week is not a loss. */
+export function consistentWeeks(s:WeekLogs,settings:Settings,profile:Profile,at=new Date()):number {
+ const cursor=new Date(`${weekKey(at)}T12:00`);let count=weekProgress(s,settings,profile,dayKey(cursor)).percent>=70?1:0;
+ for(let i=0;i<260;i++){cursor.setDate(cursor.getDate()-7);if(weekProgress(s,settings,profile,dayKey(cursor)).percent<70)break;count++}
+ return count;
+}
+export const mealPlanId=(date:string)=>`mealplan:${date}`;
+export type MealPlan=SavedMeal&{plan:PlannedMeal[]};
+export const isMealPlan=(x:SavedMeal):x is MealPlan=>x.id.startsWith('mealplan:');
+export const mealPlanFor=(rows:SavedMeal[],date=dayKey())=>rows.filter(isMealPlan).find(x=>x.id===mealPlanId(date));
+export const shiftDay=(date:string,days:number)=>{const d=new Date(`${date}T12:00`);d.setDate(d.getDate()+days);return dayKey(d)};

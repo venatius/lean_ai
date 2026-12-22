@@ -38,7 +38,7 @@ it('puts suggestions and the controlled draft in one dock following the thread a
 it('explains voice-off state beside its actionable settings recovery without requesting audio',()=>{
  const callback=vi.fn();
  const html=renderToStaticMarkup(<VoiceControls enabled={false} summary="" openSettings={callback} onTranscript={callback} onText={callback} onProposal={callback} read={()=>''}/>);
- expect(html).toContain('voice-off-row');expect(html).toContain('Voice is off. Turn it on in Settings.');
+ expect(html).toContain('voice-off-row');expect(html).toContain('Voice is off. Turn it on here or in Settings.');
  expect(html).toContain('Enable in Settings');expect(html).toContain('disabled=""');
  expect(callback).not.toHaveBeenCalled();
 });

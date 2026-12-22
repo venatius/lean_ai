@@ -1,9 +1,9 @@
-import type { BetaDataAPI, DataAPI, WorkoutAPI, FoodAPI, AIAPI, Profile, EquipmentProfile, Settings, WorkoutPlan, SetLog, FoodEntry, WeightEntry, Readiness, Exercise, FoodProduct, PhotoJob, RecordKind } from '@lean/shared';
+import type { BetaDataAPI, DataAPI, WorkoutAPI, FoodAPI, AIAPI, Profile, EquipmentProfile, Settings, WorkoutPlan, SetLog, FoodEntry, WeightEntry, Readiness, Exercise, FoodProduct, PhotoJob, RecordKind, ActivityType } from '@lean/shared';
 import { DEFAULT_SETTINGS } from '@lean/shared';
 export type Services = { data:BetaDataAPI; workout:WorkoutAPI; food:FoodAPI; ai:AIAPI };
 export type Water = {id:string;ml:number;occurredAt:string};
 export type Session = {id:string;name:string;planId:string;startedAt:string;endedAt?:string;restEndsAt?:number};
-export type Cardio = {id:string;name:string;minutes:number;distanceKm?:number;occurredAt:string};
+export type Cardio = {id:string;name:string;minutes:number;distanceKm?:number;occurredAt:string;type?:ActivityType|'mobility';effort?:number;routineId?:string};
 export type SavedMeal = {id:string;name:string;entries:FoodEntry[]};
 export type Chat = {id:string;role:'user'|'assistant';text:string;occurredAt:string};
 export type Correction = {id:string;productId:string;factor:number};
@@ -34,8 +34,8 @@ export const label=(s:string)=>s.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUppe
 export const rounded=(n:number)=>Math.round(n*10)/10;
 export function localDateTime(iso=now()){const d=new Date(iso);return `${dayKey(d)}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
 export function dateFromInput(value:string){const d=new Date(value);if(!Number.isFinite(d.getTime()))throw Error('Choose a valid date and time.');if(d.getTime()>Date.now()+60000)throw Error('Logs cannot be in the future.');return d.toISOString();}
-export function progress(sets:SetLog[],foods:FoodEntry[],weights:WeightEntry[],at=new Date()){
- const work=sets.filter(s=>!s.warmup&&new Date(s.occurredAt)<=at);const dates=new Set([...work,...foods,...weights].filter(x=>new Date(x.occurredAt)<=at).map(x=>dayKey(x.occurredAt)));
+export function progress(sets:SetLog[],foods:FoodEntry[],weights:WeightEntry[],at=new Date(),movement:{occurredAt:string}[]=[]){
+ const work=sets.filter(s=>!s.warmup&&new Date(s.occurredAt)<=at);const dates=new Set([...work,...foods,...weights,...movement].filter(x=>new Date(x.occurredAt)<=at).map(x=>dayKey(x.occurredAt)));
  let streak=0;const cursor=new Date(at);if(!dates.has(dayKey(cursor)))cursor.setDate(cursor.getDate()-1);while(dates.has(dayKey(cursor))){streak++;cursor.setDate(cursor.getDate()-1);}
- const xp=work.length*10+foods.length*5+weights.length*5;return {xp,level:1+Math.floor(xp/250),streak,days:dates.size,workSets:work.length};
+ const xp=work.length*10+foods.length*5+weights.length*5+movement.length*15;return {xp,level:1+Math.floor(xp/250),streak,days:dates.size,workSets:work.length};
 }
