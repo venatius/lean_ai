@@ -25,7 +25,7 @@ it('tries every configured model of the same provider sequentially with isolated
 });
 it('quota adapter atomically sends model and shared request/token limits without secret bearer headers',async()=>{
  const calls:{headers:Headers;body:unknown}[]=[];
- const state=createSupabaseState('https://backend.test','synthetic-service-credential,async(_url,init)=>{calls.push({headers:new Headers(init?.headers),body:JSON.parse(String(init?.body))});return new Response('true');});
+ const state=createSupabaseState('https://backend.test','sb_secret_synthetic',async(_url,init)=>{calls.push({headers:new Headers(init?.headers),body:JSON.parse(String(init?.body))});return new Response('true');});
  const limits=[{key:'gemini:model',requestsPerDay:20},{key:'gemini:shared',requestsPerMinute:5,tokensPerMinute:250000}];
  expect(await state.reserve('owner','gemini:model',20,{tokens:10000,limits})).toBe(true);
  expect(calls[0].body).toMatchObject({p_identity:'gemini:model',p_daily_cap:20,p_tokens:10000,p_limits:limits});expect(calls[0].headers.get('Authorization')).toBeNull();
@@ -107,12 +107,12 @@ it('creates single-use constrained ephemeral credentials instead of exposing Gem
 it('state adapter persists outcomes through RPC and fails closed on storage errors', async () => {
   const requests: { path: string; body: unknown }[] = [];
   const fetcher: typeof fetch = async (url, init) => { requests.push({ path: String(url), body: JSON.parse(String(init?.body)) }); return new Response('true'); };
-  const state = createSupabaseState('https://backend.test', 'synthetic-service-credential, fetcher);
+  const state = createSupabaseState('https://backend.test', 'synthetic-service-credential', fetcher);
   expect(await state.reserve('owner', 'gemini', 100)).toBe(true);
   await state.outcome('owner', 'gemini', false, Infinity);
   expect(requests[1]?.path).toContain('/rpc/lean_record_ai_result');
   expect(requests[1]?.body).toMatchObject({ p_retry_ms: 86400000, p_success: false });
-  const down = createSupabaseState('https://backend.test', 'synthetic-service-credential, async () => new Response('', { status: 503 }));
+  const down = createSupabaseState('https://backend.test', 'synthetic-service-credential', async () => new Response('', { status: 503 }));
   await expect(down.reserve('owner', 'gemini', 100)).rejects.toThrow('AI state unavailable');
 });
 it('CORS and owner authentication reject before any provider call', async () => {

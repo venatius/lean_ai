@@ -28,7 +28,8 @@ export function initializeLanding(shots,sourcePlans){
  $$('.screen .shot,.screen picture,#sdots button,#galDots button').forEach(n=>n.remove());
  const ALT={plan:'Sample equipment plan and exercises',logger:'Sample workout focus screen with set logger and rest timer',muscle:'Sample front and back muscle recovery map',meal:'Sample meal entries and nutrition review',analytics:'Sample training and nutrition dashboard',coach:'Sample Coach conversation'};
  $$('.screen[data-key]').forEach(sc=>{const shot=shots[sc.dataset.key];if(!shot)return;const img=document.createElement('img');img.className='shot';img.alt=ALT[sc.dataset.key];img.width=shot.width||432;img.height=shot.height||960;img.decoding='async';const hero=!!sc.closest('.hero');img.loading=hero?'eager':'lazy';if(hero)img.fetchPriority='high';img.src=typeof shot==='string'?shot:shot.src;
- if(shot.avif){const picture=document.createElement('picture');for(const type of ['avif','webp']){const source=document.createElement('source');source.type='image/'+type;source.srcset=shot[type];source.sizes='(min-width:1000px) 320px, (min-width:600px) 300px, 72vw';picture.append(source)}img.srcset=shot.webp;img.sizes='(min-width:1000px) 320px, (min-width:600px) 300px, 72vw';picture.append(img);sc.append(picture)}else sc.append(img);
+ const sizes=hero?'(max-width:600px) 214px, (max-width:999px) 232px, (max-height:800px) 206px, 222px':'(min-width:1000px) 320px, (min-width:600px) 300px, 72vw';
+ if(shot.avif){const picture=document.createElement('picture');for(const type of ['avif','webp']){const source=document.createElement('source');source.type='image/'+type;source.srcset=shot[type];source.sizes=sizes;picture.append(source)}img.srcset=shot.webp;img.sizes=sizes;picture.append(img);sc.append(picture)}else sc.append(img);
  });
  function setRing(r,v){r?.style.setProperty('--v',v)}
  $$('.ring[data-fill]').forEach(r=>setRing(r,r.dataset.fill));
