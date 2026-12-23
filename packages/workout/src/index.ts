@@ -164,7 +164,7 @@ export function generatePlan(profile:Profile,equipment:EquipmentProfile,options:
   const repGoal=selected.tracking==='seconds'||selected.loadType==='bodyweight'?selected:{...selected,repMin:p.goal==='maintain'?Math.min(6,selected.repMin):selected.repMin,repMax:p.goal==='bulk'?Math.max(selected.repMin,Math.min(12,selected.repMax)):selected.repMax};
   const progression=suggestProgression(repGoal,previous,gear);
   const baseline=allocatedSets(selected,schedule);
-  const sets=clamp(Math.round(baseline*factor*(deload?.55:1)),1,10);
+  const sets=clamp(Math.round(baseline*factor*(deload?.55:1)),1,MAX_SETS_PER_EXERCISE);
   planned.push({id:`${week}-${dayIndex}-${selected.id}`,exerciseId:selected.id,sets,reps:progression.reps,weightKg:progression.weightKg,...(progression.durationSeconds?{durationSeconds:progression.durationSeconds}:{}),restSeconds:pattern==='squat'||pattern==='hinge'?120:90,tempo:progression.tempo,notes:progression.note});
  }
  // Readiness can raise the allocation: trim the final prescription as well.
@@ -207,6 +207,8 @@ function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[],t
  allocateSchedule(schedule,profile.sessionMinutes,focusMuscles[tuning.focus??'balanced']);
  return schedule;
 }
+/** More sets of one exercise in a session add little; reach weekly volume with other days or movements. */
+export const MAX_SETS_PER_EXERCISE=5;
 const setAllocationCache=new WeakMap<Exercise[][],Map<string,number>>();
 function allocateSchedule(schedule:Exercise[][],sessionMinutes:number,focus:Muscle[]):void {
  const entries=schedule.flat(), unique=[...new Set(entries)];
@@ -214,7 +216,7 @@ function allocateSchedule(schedule:Exercise[][],sessionMinutes:number,focus:Musc
  const totals=()=>Object.fromEntries(MUSCLES.map(m=>[m,entries.reduce((n,item)=>n+(allocation.get(item.id)??1)*(item.primaryMuscles.includes(m)?1:item.secondaryMuscles.includes(m)?.5:0),0)])) as Record<Muscle,number>;
  for(let i=0;i<200;i++) {
   const current=totals();
-  const candidate=unique.filter(item=>(allocation.get(item.id)??1)<10&&schedule.every(day=>!day.includes(item)||5+day.length+day.reduce((n,ex)=>n+((allocation.get(ex.id)??1)+(ex===item?1:0))*((ex.pattern==='squat'||ex.pattern==='hinge'?120:90)+45)/60,0)<=sessionMinutes)).map(item=>{
+  const candidate=unique.filter(item=>(allocation.get(item.id)??1)<MAX_SETS_PER_EXERCISE&&schedule.every(day=>!day.includes(item)||5+day.length+day.reduce((n,ex)=>n+((allocation.get(ex.id)??1)+(ex===item?1:0))*((ex.pattern==='squat'||ex.pattern==='hinge'?120:90)+45)/60,0)<=sessionMinutes)).map(item=>{
    const freq=entries.filter(e=>e.id===item.id).length;
    const gain=MUSCLES.reduce((n,m)=>{const contribution=(item.primaryMuscles.includes(m)?1:item.secondaryMuscles.includes(m)?.5:0)*freq;return n+Math.min(Math.max(0,(focus.includes(m)?15:10)-current[m]),contribution)*(focus.includes(m)?1.5:1)-Math.max(0,current[m]+contribution-20)*3;},0);
    return {item,gain};

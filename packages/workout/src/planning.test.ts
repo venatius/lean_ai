@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { activityCalories, buildWeek, DEFAULT_PREFERENCES, defaultEquipment, estimatedWeeklySets, exercises, generatePlan, isFeasible, mobilityRoutines, mobilitySession, nextActivity, reviewTraining, type ActivityLog } from './index';
+import { activityCalories, buildWeek, DEFAULT_PREFERENCES, defaultEquipment, estimatedWeeklySets, exercises, generatePlan, isFeasible, MAX_SETS_PER_EXERCISE, mobilityRoutines, mobilitySession, nextActivity, reviewTraining, type ActivityLog } from './index';
 import { ACTIVITY_TYPES, type Profile, type SetLog, type TrainingPreferences } from '@lean/shared';
 const at=new Date('2026-12-21T12:00:00.000Z'),ago=(days:number)=>new Date(at.getTime()-days*86400000).toISOString();
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:175,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:ago(60)};
@@ -36,6 +36,14 @@ it('focus adds work to its muscles within the session and inventory limits',()=>
   for(let dayIndex=0;dayIndex<4;dayIndex++)for(const focus of ['lean_athletic','v_taper','lower_body'] as const){const plan=generatePlan(profile,gear,{dayIndex,focus});for(const item of plan.exercises)expect(isFeasible(exercises.find(e=>e.id===item.exerciseId)!,gear)).toBe(true);}
  }
 });
+it('never stacks more than five sets of one exercise into a session',()=>{
+ expect(MAX_SETS_PER_EXERCISE).toBe(5);
+ const ready={id:'r',sleepHours:9,soreness:1,energy:5,occurredAt:at.toISOString()};
+ for(const gear of defaultEquipment)for(const daysPerWeek of [1,3,4,6])for(const sessionMinutes of [30,60,90])for(const focus of ['balanced','lean_athletic'] as const)for(let dayIndex=0;dayIndex<daysPerWeek;dayIndex++){
+  const plan=generatePlan({...profile,daysPerWeek,sessionMinutes},gear,{dayIndex,focus,readiness:ready});
+  for(const item of plan.exercises)expect(item.sets).toBeLessThanOrEqual(5);
+ }
+},30000);
 it('rests a stalled exercise but keeps the only option for a movement',()=>{
  const gym=defaultEquipment[1],plan=generatePlan(profile,gym,{dayIndex:0}),id=plan.exercises[0].exerciseId;
  expect(generatePlan(profile,gym,{dayIndex:0,avoid:[id]}).exercises.map(x=>x.exerciseId)).not.toContain(id);
