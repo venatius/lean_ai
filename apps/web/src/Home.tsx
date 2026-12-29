@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Activity, ArrowUpRight, Check, Droplets, Minus, Play, Plus, Scale, Utensils } from 'lucide-react';
 import { ReadinessSchema } from '@lean/shared';
-import { avatar } from '@lean/avatar';
+import { avatar, MuscleAvatar } from '@lean/avatar';
 import { nutritionTargets } from './metrics';
 import { NutritionSummary } from './NutritionSummary';
 import { readableTitle, setCount } from './WorkoutInsights';
@@ -69,14 +69,14 @@ function WaterToday(){
 export function Home({navigate}:{navigate:Navigate}){
  const a=useApp(),s=a.snapshot,targets=nutritionTargets(a.workout,a.profile,s.settings),eaten=a.food.totals(s.foods.filter(x=>today(x.occurredAt)));
  const p=progress(s.sets,s.foods,s.weights,new Date(),s.cardio),weeks=consistentWeeks(s,s.settings,a.profile);
- const muscles=s.sets.some(x=>!x.warmup)?avatar.muscleStates(s.sets,[...a.workout.exercises,...s.exercises]).filter(x=>x.weeklySets>0).sort((x,y)=>x.recoveryPercent-y.recoveryPercent):[],tired=muscles.filter(x=>x.recoveryPercent<66);
+ const states=avatar.muscleStates(s.sets,[...a.workout.exercises,...s.exercises]),muscles=s.sets.some(x=>!x.warmup)?states.filter(x=>x.weeklySets>0).sort((x,y)=>x.recoveryPercent-y.recoveryPercent):[],tired=muscles.filter(x=>x.state!=='fresh');
  return <>
   <div className="page-intro compact-intro home-intro"><h1>{greeting()}, {a.profile.name?.trim()||'there'}</h1><div className="equipment-switch" aria-label="Training location">{(['HOME','GYM'] as const).map(id=><button key={id} aria-pressed={s.settings.activeEquipment===id} onClick={()=>a.switchEquipment(id)}>{id==='HOME'?'At home':'At the gym'}</button>)}</div></div>
   <div className="home-columns">
    <div className="stack"><TodayCard navigate={navigate}/><QuickLog navigate={navigate}/><CheckIn/><TodayPlan navigate={navigate}/></div>
    <div className="stack">
     <Card><SectionTitle title="Food today" aside={<button className="text-button" onClick={()=>navigate('food')}>Diary <ArrowUpRight size={16}/></button>}/><NutritionSummary totals={eaten} targets={targets}/><WaterToday/></Card>
-    <Card><SectionTitle title="Recovery" aside={<button className="text-button" onClick={()=>navigate('body')}>Body map <ArrowUpRight size={16}/></button>}/><p className="muted">{!muscles.length?'Log a workout to see which muscles are ready again.':tired.length?`Still recovering: ${tired.slice(0,4).map(x=>x.muscle.replaceAll('_',' ')).join(', ')}.`:'Everything you trained this week is ready again.'}</p></Card>
+    <Card><SectionTitle title="Recovery" aside={<button className="text-button" onClick={()=>navigate('body')}>Body map <ArrowUpRight size={16}/></button>}/>{muscles.length>0&&<div className="recovery-mini" aria-hidden="true">{(['front','back'] as const).map(view=><MuscleAvatar key={view} states={states} view={view} mode="recovery" observedMuscles={muscles.map(x=>x.muscle)}/>)}</div>}<p className="muted">{!muscles.length?'Log a workout to see which muscles are ready again.':tired.length?`Still recovering: ${tired.slice(0,4).map(x=>x.muscle.replaceAll('_',' ')).join(', ')}.`:'Everything you trained this week is ready again.'}</p></Card>
     <Card><SectionTitle title="Your progress"/><div className="stat-pair"><div><strong>{p.level}<small>level</small></strong></div><div><strong>{s.sessions.filter(x=>x.endedAt).length}<small>workouts</small></strong></div><div><strong>{weeks}<small>{weeks===1?'steady week':'steady weeks'}</small></strong></div></div><div className="progress-track" role="img" aria-label={`${p.xp%250} of 250 points to the next level`}><span style={{width:`${p.xp%250/250*100}%`}}/></div><p className="muted">{250-p.xp%250} points to level {p.level+1}, from what you log.</p></Card>
    </div>
   </div>
