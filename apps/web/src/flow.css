@@ -12,3 +12,15 @@
  .app-shell .toast{top:calc(10px + env(safe-area-inset-top));bottom:auto;left:16px;right:16px;width:auto;max-width:none;transform:none;justify-content:space-between;padding:10px 16px;font-size:14px;min-height:52px}
  .app-shell .toast button{min-width:44px;min-height:44px;margin-right:-8px}
 }
+.readiness-chips.is-stacked{display:grid}
+.readiness-chips.is-stacked label{justify-content:flex-start;padding:10px 16px}
+.readiness-choices>small{display:block;margin-top:8px;line-height:1.5}
+.onboarding .readiness-choices{margin-bottom:24px}
+@media(max-width:600px){
+ /* The welcome text is for the first step only, so later steps open on their questions. */
+ .onboarding:has([data-profile-step="0"][hidden]) :is(.onboarding-story>:not(.brand),.onboarding-form>.eyebrow,.onboarding-form>h2,.onboarding-form>details){display:none}
+ .onboarding:has([data-profile-step="0"][hidden]) .onboarding-story{padding:20px 24px;min-height:0}
+ .onboarding .form-actions .primary{flex:1;min-height:52px}
+ .onboarding .fine-print,.onboarding .eyebrow{font-size:12px}
+}
+.readiness-choices legend,.focus-effort legend{padding:0}

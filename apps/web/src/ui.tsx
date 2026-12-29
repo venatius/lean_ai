@@ -4,6 +4,10 @@ export function Card({children,className=''}:{children:ReactNode;className?:stri
 export function SectionTitle({title,aside}:{title:string;aside?:ReactNode}){return <div className="section-title"><h2>{title}</h2>{aside}</div>}
 export function Empty({title,children}:{title:string;children:ReactNode}){return <div className="empty"><span className="empty-mark">↗</span><h3>{title}</h3><p>{children}</p></div>}
 export function Field({label,children,hint}:{label:string;children:ReactNode;hint?:string}){return <label className="field"><span>{label}</span>{children}{hint&&<small>{hint}</small>}</label>}
+/** Tap-to-choose radio group. Use it when there are only a few sensible answers. */
+export function Choices({name,legend,options,hint,value,defaultValue,onChange,required=true,stacked=false}:{name:string;legend:string;options:readonly (readonly [string,string]|string[])[];hint?:string;value?:string;defaultValue?:string;onChange?:(value:string)=>void;required?:boolean;stacked?:boolean}){
+ return <fieldset className="readiness-choices"><legend>{legend}</legend><div className={`readiness-chips ${stacked?'is-stacked':''}`}>{options.map(([id,text])=><label key={id}><input type="radio" name={name} value={id} required={required} {...(onChange?{checked:value===id,onChange:()=>onChange(id)}:{defaultChecked:defaultValue===id})}/><span>{text}</span></label>)}</div>{hint&&<small className="muted">{hint}</small>}</fieldset>;
+}
 export function Notice({children,error=false,tier}:{children:ReactNode;error?:boolean;tier?:'blocking'|'heads_up'|'detail'}){const kind=error?'blocking':tier??'heads_up';return <div className={`notice notice-${kind} ${error?'error':''}`} role={kind==='blocking'?'alert':kind==='heads_up'?'status':undefined}>{children}</div>}
 export function AsyncForm({onSubmit,children,label='Save',className='',after}:{onSubmit:(data:FormData)=>Promise<void>;children:ReactNode;label?:string;className?:string;after?:ReactNode}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');const lock=useRef(false);
