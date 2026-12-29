@@ -3,18 +3,45 @@ import { nutritionTargets } from './metrics';
 import { dayKey, today } from './model';
 import { shiftDay, weekView } from './planTools';
 import { avatar } from '@lean/avatar';
-import type { Muscle } from '@lean/shared';
+import type { Muscle, VoiceTool } from '@lean/shared';
 import { coachAnswer, questionSubject, type CoachData, type Subject } from './coachAnswers';
 import { readableTitle } from './WorkoutInsights';
 
 const facts:[RegExp,string][]=[
+ [/\b(if|when|while) (i'?m|i am|my \w+ (is|are)|still)?.*\bsore\b|\b(train|workout|work out|lift)\b.*\bsore(ness)?\b/,'Mild soreness is fine to train through, and moving often helps. Leave a muscle another day if it is stiff enough to change how you move, and stop for sharp pain. Do the check-in on Home and Lean can trim today’s sets.'],
+ [/\b(rest|off) days?\b|\b(train|work ?out|lift|gym)\b.*\b(every ?day|daily|7 days)\b/,'Give each muscle about two days between hard sessions, and take at least one easier day a week. You can still walk or do mobility on it. Your week view already spaces this out.'],
+ [/\b(how long|when)\b.*\b(results?|difference|change|notice)\b/,'Strength usually climbs in the first few weeks. Visible change tends to take two to three months of steady training and eating. Weekly averages and logged lifts show it sooner than the mirror.'],
+ [/\b(alcohol|beers?|wine|drunk|hangover|hungover)\b/,'An occasional drink will not undo your training. More than one or two hurts sleep and recovery, and the calories count, so log it. Skip hard training when you are hungover, and drink water.'],
+ [/\b(why|not|isn't|stopped|stuck)\b.*\b(los(e|ing)|weight|scale|plateau)\b/,'Check the 7-day average in Body, then Weight, because single days jump with water and salt. If the average has not moved for two to three weeks, log everything you eat for a week, including oils and drinks. If that is accurate, trim about 150 to 200 kcal a day.'],
+ [/\b(too long|too short|session length|shorter (workout|session)|less time)\b/,'Change it in Settings, under Training, in minutes per session. Then tap Rebuild this session. Short on time today? Do the first three or four exercises, since the most useful ones come first.'],
+ [/\b(what|best) time\b.*\b(train|work ?out|gym|lift|exercise)\b/,'The time you can keep to. You may be slightly stronger later in the day, but being regular matters far more. Leave a couple of hours before bed if evening sessions keep you awake.'],
+ [/\b(run|cardio|swim|padel|football|tennis)\b.*\band\b.*\b(lift|train|gym|weights)\b|\b(lift|train|gym|weights)\b.*\band\b.*\b(run|cardio|swim|padel|football|tennis)\b/,'Yes. Lift first if muscle is your priority, or leave a few hours between them. Keep hard runs away from leg days. The week view does this spacing for the sports you add under Tune.'],
+ [/\b(abs|core)\b.*\b(every ?day|daily)\b/,'You do not need to. Two or three sessions a week with a few hard sets is enough, the same as other muscles.'],
+ [/\b(1[0-4]\d\d|[5-9]\d\d) ?(kcal|calories|cals?)\b.*\b(low|enough|ok|okay|safe|fine)\b/,'That is low for most active adults and makes it hard to train, recover and get enough nutrients. Use your target on the Food page, and only go that low with a doctor or dietitian.'],
+ [/\b(rpe|reps? (left|in reserve)|to failure)\b/,'RPE is how hard a set felt out of 10. 8 means about two good reps left, 10 means none. Most sets should finish around 7 to 9. Lean uses it to decide when to add weight.'],
+ [/\bvoice\b/,'Tap Voice at the top of this page and allow the microphone. You need to be signed in for live voice. Nothing is saved until you review it.'],
+ [/\b(ate|eaten|eat) (way |far )?too much\b|\b(overate|binged?|cheat (day|meal))\b/,'One day changes very little. Go back to your normal meals at the next one. Do not skip food or do extra cardio to make up for it. If eating often feels out of control, talking to a doctor or someone you trust can really help.'],
+ [/\bfast(ing)?\b/,'You do not need to. Fasting only works by making it easier for some people to eat less, and it can make reaching your protein harder. Skip it if you have diabetes, take medication or have had an eating disorder. If you like a later first meal, just meet your daily targets.'],
+ [/\bhow much should i weigh\b|\b(ideal|healthy|goal) weight\b/,'There is no single right number, because muscle and build differ. Follow your 7-day average, waist, strength and energy together. A doctor can tell you if your weight is a health concern.'],
+ [/\b(hate|ashamed of|disgusted (by|with)) (my (body|self)|myself|how i look)\b/,'I am sorry, that is a hard way to feel. Your body does not have to look a certain way to be worth looking after. If this feeling is around a lot, please talk to someone you trust or a doctor. For today, something small and kind counts, like a walk or a proper meal.'],
+ [/\b(look|get|be|become) (lean|leaner|toned|defined|ripped|shredded|athletic|cut)\b/,'Keep lifting with steady progress, reach your protein target, and hold a small calorie deficit if you have fat to lose, or eat around maintenance if you are already light. The Lean and athletic focus under Tune adds sets for the muscles that show it most.'],
+ [/^(i'?m|i am|feeling|i feel)\b.*\b(tired|exhausted|unmotivated|lazy|no energy)\b|\bshould i skip (today|it|this|the gym)\b/,'Do the check-in on Home and Lean can cut today’s sets. Or try just the first exercise: if you still feel flat after it, stop there. Moving the session to tomorrow is fine too, because the week counts and not the weekday.'],
+ [/\b(swap|replace|change)\b.*\b(press|squats?|rows?|curls?|pull-?ups?|lunges?|deadlifts?|raises?)\b/,'Yes. In Workout, open the settings icon beside that exercise and pick a swap for the same muscles. Your history for the old one stays.'],
+ [/^(thanks|thank you|thx|cheers|great|nice|perfect|ok|okay|cool)\b.{0,12}$/,'Any time. I am here when you need the next thing.'],
+ [/^(hi|hello|hey|yo|salam|good (morning|afternoon|evening))\b.{0,12}$/,'Hi. Ask me what to do today, what to eat, or how to do an exercise.'],
  [/\b(eat|eating|food|meal|snack)\b.*\b(bed(time)?|late|(at|after|past) (night|midnight|\d+ ?(pm|p\.m\.?)?))\b/,'Yes, eating later is fine. What counts is your total for the day, not the clock. A big meal right before lying down can disturb sleep, so keep it lighter if that happens to you.'],
  [/\b(eat|eating|food|meal|snack)\b.*\bbefore\b.*\b(workout|work out|train(ing)?|gym|lift(ing)?|run(ning)?|session|exercis\w*|match|game|swim(ming)?|practice)\b|\bbefore\b.*\b(workout|work out|train(ing)?|gym|lift(ing)?|run(ning)?|session|exercis\w*|match|game|swim(ming)?|practice)\b.*\b(eat|food|meal|snack)\b/,'A normal meal two to three hours before training works well: some carbs, some protein and not too much fat. If you have under an hour, keep it small and easy, such as a banana or toast. If you feel fine training without eating, that is fine too.'],
  [/\b(eat|eating|food|meal|snack)\b.*\bafter\b.*\b(workout|work out|train(ing)?|gym|lift(ing)?|run(ning)?|session|exercis\w*|match|game|swim(ming)?|practice)\b|\bafter\b.*\b(workout|work out|train(ing)?|gym|lift(ing)?|run(ning)?|session|exercis\w*|match|game|swim(ming)?|practice)\b.*\b(eat|food|meal|snack)\b/,'Have a normal meal with about 25 to 40 g of protein within a couple of hours of training. Your total protein for the day matters more than exact timing.'],
  [/\b(eat|eating|food|diet)\b.*\b(build|gain|grow|put on)\b.*\b(muscle|mass|size)\b/,'Aim for your calorie and protein targets on the Food page. Build each meal around a protein such as eggs, chicken, fish, dal, paneer or yogurt, then add rice, roti, oats or potatoes for energy, plus fruit or vegetables. Spread protein over three or four meals. Meal plan can lay out a whole day.'],
  [/\b(eat|eating|food|diet)\b.*\b(lose|drop|burn|cut)\b.*\b(fat|weight)\b/,'Stay close to your calorie target on the Food page and keep protein high, so you lose fat and hold on to muscle. Filling foods help: lean protein, vegetables, fruit, potatoes, oats and dal. Losing about half a percent of your weight a week is a steady pace.'],
- [/\b(fever|flu|virus|infection|sick|ill|vomiting)\b/,'Rest. Do not train with a fever, a chest cough, vomiting or aching all over, and see a doctor if it is severe or not improving. With only a mild head cold, easy movement is usually fine. Your plan waits for you.'],
- [/^how (do|can|to|should)\b.*\b(log|add|track|record)\b/,'Food: search on the Food page, or scan a meal. Water: the buttons at the bottom of Food. Weight: Body, then Weight. Sets: start the workout and tap Log set. Runs, swims and matches: Activity on Home. You can also just tell me, such as “log 500 ml water”.'],
+ [/\b(fever|flu|virus|infection|(?<!make me |makes me )sick(?! of)|ill|vomiting)\b/,'Rest. Do not train with a fever, a chest cough, vomiting or aching all over, and see a doctor if it is severe or not improving. With only a mild head cold, easy movement is usually fine. Your plan waits for you.'],
+ [/\b(build|gain|add|grow|put on)\b.*\b(muscle|mass)\b|\bget (bigger|stronger)\b/,'Three things do most of the work: train each muscle about twice a week with sets that end one to three reps short of failure, add a rep or a little weight when Lean suggests it, and eat enough protein and calories. Sleep is the fourth. Expect visible change over months, not weeks.'],
+ [/\bhow (do|can|to|should)\b.*\b(track|see|check)\b.*\bprogress\b/,'Open Body, then Progress for strength trends and milestones, and Weight for your 7-day average. Finishing a workout also shows any lift you beat.'],
+ [/\badd\b.*\bexercises?\b/,'In Workout, scroll to Make it yours and tap Custom exercise. It joins your current session if you have the equipment, and stays under Your exercises.'],
+ [/\bcardio\b/,'Yes, some is worth doing for your heart and recovery. Two or three easy sessions of 20 to 40 minutes a week fit alongside lifting. Put hard runs away from leg days. Tune on the week view adds the sports you like and spaces them for you.'],
+ [/\b(eat|eating|food|meals?)\b.*\btomorrow\b/,'Food, then Meal plan, sets out a whole day around your targets. Move to tomorrow with the arrows by the date.'],
+ [/\b(log|record|add) (my )?(body ?)?weight\b|\bi weigh \d/,'Open Body, then Weight, type it in and save. You can fix a weigh-in there later too.'],
+ [/^how (do|can|to|should)\b.*\b(log|add|track|record)\b.*\b(food|meals?|eat|water|sets?|workouts?|runs?|swims?|walks?|activit\w+|match(es)?)\b/,'Food: search on the Food page, or scan a meal. Water: the buttons at the bottom of Food. Weight: Body, then Weight. Sets: start the workout and tap Log set. Runs, swims and matches: Activity on Home. You can also just tell me, such as “log 500 ml water”.'],
  [/\b(change|edit|swap|replace|rebuild|adjust|customi[sz]e)\b.*\b(plan|workout|exercises?|session|routine|program(me)?)\b/,'In Workout, open an exercise to change its sets, swap it or remove it. Rebuild this session makes a new one from your latest settings. Training days, session length and injuries are in Settings, under Training, and your sports and physique focus are under Tune on the week view.'],
  [/\b(fix|delete|remove|undo|change|edit|correct)\b.*\b(food|meal|entry|water|weight|weigh-?in|sets?|run|activity)\b/,'Tap the thing you want to fix. Foods open from the Diary, weigh-ins from Body under Weight, activities from Recent movement in the week view, and sets from the workout they belong to.'],
  [/\bcreatine\b/,'Creatine monohydrate is one of the best studied supplements. The usual dose is 3 to 5 g a day, any time, with no loading needed. It helps with strength and a little extra training volume, and you may gain about a kilo of water at first. Check with a doctor first if you have kidney problems or take medication.'],
@@ -35,14 +62,15 @@ const tidy=(text:string)=>text.toLowerCase().trim().replaceAll('’',"'").replac
 export function urgentReply(text:string):string|null{
  const t=tidy(text);
  if(/\b(chest (pain|tight\w*)|faint(ed|ing)?|pass(ed)? out|can'?t breathe|short(ness)? of breath)\b/.test(t))return 'Stop training now. Chest pain, fainting or trouble breathing needs urgent medical help, so call your local emergency number. I cannot assess this.';
+ if(/\b(dizzy|dizziness|light-?headed|blurred vision)\b/.test(t))return 'Stop and sit or lie down until it passes, and sip some water. If you skipped a meal, eat something. Get medical help if it does not pass within a few minutes, keeps happening, or comes with chest pain, a bad headache or fainting.';
  if(/\b(kill(ing)? myself|suicid\w*|end (my life|it all)|want to die|don'?t want to (live|be alive)|self.?harm\w*|(hurt|harm|cut)(ting)? myself (on purpose|again|tonight)|better off dead)\b/.test(t)||/\bwant to (hurt|harm|cut) myself\b/.test(t))return 'I am really sorry you are feeling this way, and I am glad you said it. I am only a fitness app, so please reach a person now. If you might act on it, call your local emergency number. You can find a free helpline for your country at findahelpline.com, and it helps to tell someone you trust and stay near them.';
- if(/\b(starv(e|ing) myself|make myself (throw up|sick|vomit)|throw(ing)? up (my )?(food|after)|purg(e|ing) (after|food|myself|to)|laxatives? (to|for) (lose|weight|slim\w*))\b/.test(t)||!/^(when|what time)\b/.test(t)&&/\bstop eating( (altogether|completely|entirely|at all|anything|food|for (a |\d+ |two |three |some |few )*(days?|weeks?)|to (lose|get|be)\b.*))?$/.test(t))return 'I will not help with that, because it can seriously harm you. If food or your body has started to feel this hard, please talk to a doctor or someone you trust. You can find free, confidential support for your country at findahelpline.com.';
+ if(/\b(starv(e|ing) myself|make myself (throw up|sick|vomit)|throw(ing)? up (my )?(food|after)|purg(e|ing) (after|food|myself|to)|laxatives? (to|for) (lose|weight|slim\w*))\b/.test(t)||!/^(when|what time)\b/.test(t)&&/\bstop eating( (altogether|completely|entirely|at all|anything|food|for (a |\d+ |two |three |some |few )*(days?|weeks?)|to (lose|get|be)\b.*)){0,3}$/.test(t))return 'I will not help with that, because it can seriously harm you. If food or your body has started to feel this hard, please talk to a doctor or someone you trust. You can find free, confidential support for your country at findahelpline.com.';
  return null;
 }
 function safety(t:string):string|null{
  const urgent=urgentReply(t);if(urgent)return urgent;
  t=t.replace(/\b(does|do|will|would|can|could)(n't)? (it|that|this) (really )?hurt (to|if|my (progress|gains|results))\b/g,' ');
- if(/\b(hurts?|hurting|pain|painful|injur\w*|sprain\w*|dizzy|swollen|numb\w*)\b/.test(t))return 'Do not train through pain. Leave out anything that brings it on, and see a doctor or physiotherapist if it is sharp, swollen, numb or not easing in a few days. I cannot assess injuries.\n\nTo keep training around it, add the area in Settings, under Training, such as “bad shoulder”. Then tap Rebuild this session in Workout and Lean leaves out the exercises that load it most.';
+ if(/\b(hurts?|hurting|pain|painful|injur\w*|sprain\w*|swollen|numb\w*|killing me|aching|aches?)\b/.test(t))return 'Do not train through pain. Leave out anything that brings it on, and see a doctor or physiotherapist if it is sharp, swollen, numb or not easing in a few days. I cannot assess injuries.\n\nTo keep training around it, add the area in Settings, under Training, such as “bad shoulder”. Then tap Rebuild this session in Workout and Lean leaves out the exercises that load it most.';
  return null;
 }
 function aboutFood(t:string,{snapshot:s,profile,workout,food}:CoachData):string|null{
@@ -82,6 +110,34 @@ function readyMuscle(t:string,{snapshot:s,workout}:CoachData):string|null{
  return `Your ${name}: about ${low}% recovered. ${low>=66?'That is ready to train.':'Give that area another day, or keep it light.'} This is an estimate from your logged sets, so go by how you feel too.`;
 }
 const weekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+/** What was actually trained, because "did I" asks about the log and not the plan. */
+function trainingLog(t:string,{snapshot:s}:CoachData):string|null{
+ if(!/\b(did i|have i|i)( \w+)? (train|trained|lift|lifted|do|done|work out|worked out|exercise|exercised)\b/.test(t)||!/^(what|did|when|have|which|how)\b/.test(t))return null;
+ const named=weekdays.findIndex(x=>new RegExp(`\\b${x}\\b`).test(t)),back=/\byesterday\b/.test(t)?1:named>=0?(new Date().getDay()-named+7)%7||7:/\btoday\b/.test(t)?0:-1;
+ const finished=s.sessions.filter(x=>x.endedAt).sort((x,y)=>y.startedAt.localeCompare(x.startedAt));
+ if(back<0){if(!/\blast\b/.test(t))return null;const last=finished[0];return last?`Your last workout was ${readableTitle(last.name)} on ${new Date(last.startedAt).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}.`:'You have no finished workouts yet.'}
+ const date=shiftDay(dayKey(),-back),when=back===0?'today':back===1?'yesterday':`on ${new Date(`${date}T12:00`).toLocaleDateString(undefined,{weekday:'long'})}`;
+ const rows=[...finished.filter(x=>dayKey(x.startedAt)===date).map(x=>readableTitle(x.name)),...s.cardio.filter(x=>dayKey(x.occurredAt)===date).map(x=>`${x.name}, ${Math.round(x.minutes)} min`)];
+ return rows.length?`You logged this ${when}: ${rows.join('; ')}.`:`No training is logged ${when==='today'||when==='yesterday'?`for ${when}`:when}.`;
+}
+/** A daily target is not the same as what is left. */
+function dailyNeed(t:string,data:CoachData):string|null{
+ if(/\b(what'?s|what is|what do i|how much (do i|have i|did i))\b.*\b(my weight|weigh|lost|gained)\b/.test(t)){
+  const rows=[...data.snapshot.weights].sort((x,y)=>x.occurredAt.localeCompare(y.occurredAt)),first=rows[0],last=rows.at(-1);
+  if(!first||!last)return 'You have no weigh-ins yet. Open Body, then Weight, to add one.';
+  const change=Math.round((last.weightKg-first.weightKg)*10)/10;
+  return `Your latest weigh-in is ${last.weightKg} kg.${rows.length>1?` That is ${change===0?'the same as':`${Math.abs(change)} kg ${change<0?'below':'above'}`} your first one here, ${first.weightKg} kg.`:''}`;
+ }
+ if(!/\bhow (much|many) (protein|calories|kcal|carbs|fat)\b/.test(t)||!/\b(need|should|target|aim|goal|a day|per day|daily)\b/.test(t)||/\b(left|remaining|more|still)\b/.test(t)||/\b(in|does|has)\b/.test(t))return null;
+ const n=nutritionTargets(data.workout,data.profile,data.snapshot.settings);
+ return `Your daily targets are about ${Math.round(n.kcal)} kcal, ${Math.round(n.protein)} g protein, ${Math.round(n.carbs)} g carbs and ${Math.round(n.fat)} g fat, based on your profile and goal. ${coachAnswer('macros',data)}`;
+}
+/** "Log 3 eggs" becomes a proposal to review, only when the food and the amount are both clear. */
+export function foodCommand(text:string,{snapshot:s}:Pick<CoachData,'snapshot'>):VoiceTool|null{
+ const typed=tidy(text).match(/^(?:please )?(?:log|add|i ate|i had|i just had|i just ate|ate|had) (.+)$/)?.[1];if(!typed||/\b(and|km|minutes?|reps?|sets?|weight|water)\b/.test(typed))return null;
+ const quantity=splitQuantity(typed),{products,guess}=lookup(quantity.name,[...typicalFoods,...s.products]),grams=products[0]&&!guess?typedGrams(products[0],quantity):undefined;
+ return grams?{type:'log_food',grams,name:quantity.name}:null;
+}
 /** What is planned on a named day, instead of always answering for today. */
 function namedDay(t:string,{snapshot:s,profile,plan}:CoachData):string|null{
  const named=weekdays.findIndex(x=>new RegExp(`\\b${x}s?\\b`).test(t));
@@ -104,11 +160,11 @@ const plainQuestion=(t:string)=>t.replace(/\blog(ged)?\b/g,' ').split(/[^a-z']+/
 /** Everything Lean can answer from the device, tried in order of how much a wrong answer would matter. */
 export function localReply(text:string,data:CoachData):string|null{
  const t=tidy(text),danger=safety(t);if(danger)return danger;
- const specific=diary(t,data)??readyMuscle(t,data)??namedDay(t,data)??aboutFood(t,data)??technique(t,data);if(specific)return specific;
+ const specific=diary(t,data)??trainingLog(t,data)??dailyNeed(t,data)??readyMuscle(t,data)??namedDay(t,data)??aboutFood(t,data)??technique(t,data);if(specific)return specific;
  if(/\b(water|hydrat\w*|drink enough)\b/.test(t)){
   const had=data.snapshot.water.filter(x=>today(x.occurredAt)).reduce((n,x)=>n+x.ml,0)/1000,goal=Math.round(data.profile.weightKg*.033*4)/4;
   return `You have logged ${had.toFixed(2)} L today. A fair guide at your size is about ${goal} L a day from all drinks, and more when it is hot or you sweat a lot.`;
  }
  const fact=facts.find(([test])=>test.test(t));if(fact)return fact[1];
- const subject=plainQuestion(t)?questionSubject(text):null;return subject?coachAnswer(subject,data):null;
+ const subject=plainQuestion(t)&&!/^(is|are) my\b/.test(t)?questionSubject(text):null;return subject?coachAnswer(subject,data):null;
 }

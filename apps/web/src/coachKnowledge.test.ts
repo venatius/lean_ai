@@ -3,7 +3,7 @@ import { workout } from '@lean/workout';
 import { food } from '@lean/food';
 import type { Profile } from '@lean/shared';
 import { emptySnapshot } from './model';
-import { localReply } from './coachKnowledge';
+import { foodCommand, localReply } from './coachKnowledge';
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:178,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-01-01T00:00:00.000Z'};
 const ask=(text:string)=>localReply(text,{snapshot:structuredClone(emptySnapshot),profile,workout,food});
 it('puts safety ahead of any training answer',()=>{
@@ -40,4 +40,19 @@ it('answers for the area, day and time that was asked about',()=>{
  expect(ask('what should I train tomorrow?')).toMatch(/^Tomorrow/);expect(ask('do I train on Friday?')).toMatch(/^(Friday|Today|Tomorrow)/);
  expect(ask('are my legs ready?')).toContain('your legs');expect(ask('is my chest recovered?')).toContain('your chest');
  expect(ask('whats for dinner?')).toContain('kcal');expect(ask('what should I eat to build muscle?')).toContain('protein');expect(ask('can I train with a fever?')).toMatch(/^Rest/);
+});
+it('keeps past, target and general questions apart',()=>{
+ expect(ask('how do I add muscle?')).toContain('twice a week');expect(ask('how do I track progress')).toContain('Body, then Progress');expect(ask('how do I add an exercise')).toContain('Custom exercise');
+ expect(ask('what did I train on Monday?')).toMatch(/^No training is logged/);expect(ask('what did I do yesterday?')).toBe('No training is logged for yesterday.');expect(ask('when did I last train?')).toContain('no finished workouts');
+ expect(ask('I am sick of chicken')??'').not.toContain('doctor');expect(ask('how much protein do I need?')).toMatch(/^Your daily targets/);expect(ask('how much protein do I have left?')).toMatch(/^Left today/);
+ expect(ask('should I do cardio?')).toContain('easy sessions');expect(ask('what should I eat tomorrow?')).toContain('Meal plan');expect(ask('log weight 68.5')).toContain('Body, then Weight');
+ expect(ask('stop eating for 3 days to lose weight')).toContain('will not help');
+});
+it('turns a clear food log into something to review',()=>{
+ const run=(text:string)=>foodCommand(text,{snapshot:structuredClone(emptySnapshot)});
+ expect(run('log 3 eggs')).toEqual({type:'log_food',grams:150,name:'eggs'});expect(run('I had 200g rice')).toMatchObject({grams:200});
+ for(const text of ['log weight 68.5','I had a great day','log food','log 5 km run'])expect(run(text),text).toBeNull();
+});
+it('has a real answer for common training worries',()=>{
+ for(const [text,part] of [["should I train if I'm sore?",'Mild soreness'],['is it ok to train every day?','easier day'],['how long until I see results?','two to three months'],['why am I not losing weight?','7-day average'],['do I need a rest day?','easier day'],['is my workout too long?','under Training'],['can I run and lift the same day?','Lift first'],['is 1500 calories too low?',null],['is 1200 calories too low?','low for most'],['what is RPE?','out of 10'],['I ate too much yesterday','One day'],['should I skip today?','check-in'],["what's my weight?",'no weigh-ins'],['my back is killing me','Do not train through pain'],['I feel dizzy','sit or lie down'],['I hate my body','talk to someone'],['can I swap bench press?','pick a swap'],['bench press form','bench press:'],['thanks','Any time']] as [string,string|null][]){const got=ask(text);if(part)expect(got,text).toContain(part);else expect(got??'').not.toContain('low for most')}
 });
