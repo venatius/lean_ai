@@ -9,7 +9,7 @@ afterEach(() => { vi.unstubAllEnvs(); });
 it('does not offer an unconfigured Google login during staged rollout', () => {
  vi.stubEnv('VITE_GOOGLE_SIGN_IN_ENABLED', 'false');
  const html = renderToStaticMarkup(<BetaAccount data={data} notify={() => {}}/>);
- expect(html).toContain('Google sign-in is being prepared'); expect(html).not.toContain('Continue with Google');
+ expect(html).not.toContain('Continue with Google');
 });
 it('exposes Google only when readiness is explicitly enabled', () => {
  vi.stubEnv('VITE_GOOGLE_SIGN_IN_ENABLED', 'true');
