@@ -154,3 +154,4 @@ dialog .danger-button{margin-top:16px}
  .app-shell .day-nav{margin:4px 0}
  .app-shell .recent-foods .list-button{padding-top:8px;padding-bottom:8px}
 }
+.app-shell .detail-row button{font-size:var(--ui-secondary);min-height:44px}
