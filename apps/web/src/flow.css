@@ -24,3 +24,57 @@
  .onboarding .fine-print,.onboarding .eyebrow{font-size:12px}
 }
 .readiness-choices legend,.focus-effort legend{padding:0}
+/* Live workout: everything for one set fits a phone screen without covering anything. */
+.app-main:has(.workout-focus) :is(.page-intro,.app-footer){display:none}
+.workout-focus .focus-navigation{margin-bottom:16px}
+.focus-steps{display:flex;gap:4px;list-style:none;margin:0 0 20px;padding:0}
+.focus-steps li{flex:1}
+.focus-steps button{display:block;width:100%;min-height:44px;padding:0;border:0;background:none;position:relative}
+.focus-steps button::before{content:'';position:absolute;inset:19px 0;border-radius:6px;background:var(--line)}
+.focus-steps button[aria-current]::before{background:var(--sheen)}
+.focus-steps span{position:absolute;left:0;top:19px;bottom:19px;border-radius:6px;background:var(--accent)}
+.focus-title{margin-bottom:12px}
+.focus-title .focus-count{font-size:12px;margin:0 0 4px}
+.focus-previous{margin:0 0 16px}
+.focus-sets{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0 0 16px;padding:0}
+.focus-sets li{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:12px;padding-left:12px;font-size:14px;color:var(--accent)}
+.focus-sets button{min-width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--muted)}
+.focus-rest{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 16px;border:1px solid var(--sheen);border-radius:20px;background:var(--surface-raised)}
+.focus-rest>div:nth-child(2){margin-right:auto}
+.focus-rest small{display:block;color:var(--muted)}
+.focus-rest button{padding:8px 12px;font-size:14px}
+.focus-log-form>.form-actions{position:static;padding:0;margin:16px 0 0}
+.focus-log-form>.form-actions .primary{min-height:56px}
+.focus-log-form .notice{margin-top:16px}
+.focus-effort{margin:20px 0 4px}
+.rpe-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rpe-chips button{flex-direction:column;gap:0;min-width:0;min-height:56px;padding:6px 2px;border-radius:14px}
+.rpe-chips small{color:var(--muted)}
+.rpe-chips [aria-pressed=true] small{color:inherit}
+.focus-more{border:0;padding:0;margin-top:8px}
+.focus-next{font-size:14px;margin:12px 0 0;text-align:center}
+.focus-exercise-navigation{margin-top:16px}
+.exercise-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.finish-set-review{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:12px}
+.finish-set-review small{display:block;color:var(--muted);margin-top:2px}
+.done-stats{display:flex;gap:12px;margin-bottom:20px}
+.done-stats>div{flex:1;padding:16px;border:1px solid var(--line);border-radius:16px}
+.done-stats strong{display:block;font:36px/1 var(--font-display)}
+.done-stats small,.done-bests small{color:var(--muted);display:block;margin-top:4px}
+.done-bests{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:12px}
+.done-bests li{display:flex;gap:12px;align-items:center}
+.done-bests svg{color:var(--accent);flex:none}
+@media(max-width:767px){
+ .app-shell .workout-focus{padding:16px}
+ .focus-stepper-grid{gap:12px}
+ .focus-stepper-grid .workout-stepper{grid-template-columns:44px minmax(0,1fr) 44px;gap:4px}
+ .focus-stepper-grid .stepper-button{width:44px;padding:0}
+ .focus-stepper-grid .workout-stepper input{padding:4px;font-size:22px;appearance:textfield;-moz-appearance:textfield}
+ .focus-stepper-grid input::-webkit-inner-spin-button{appearance:none;margin:0}
+}
+.app-shell .focus-stepper-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.app-shell .focus-stepper-grid.is-single{grid-template-columns:minmax(0,1fr)}
+.focus-steps{margin-bottom:8px}
+.focus-navigation{margin-bottom:4px!important}
+.app-shell .plan-insights summary{display:flex}
+@media(max-width:767px){.app-main:has(.workout-focus) .topbar{display:none}.app-main:has(.workout-focus) #main-content{padding-top:calc(12px + env(safe-area-inset-top))}}
