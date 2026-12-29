@@ -50,13 +50,14 @@ const worry=/\b(no|not|never|avoid|skip|exclude|bad|hurts?|pain\w*|sore|injur\w*
 const goodNews=/\b(fine|ok|okay|healthy|healed|recovered|love|like|enjoy|have an?|own an?|strong|good)\b/;
 type Reading={text:string;rules:Rule[];explicit:boolean};
 /** One reading per phrase, so a phrase Lean did not understand is never hidden behind one it did. */
-const allGood=(text:string)=>goodNews.test(text)&&!worry.test(text.replace(notHurting,' '));
+const calm=(text:string)=>text.replace(notHurting,' ').replace(allClear,' ');
+const allGood=(text:string)=>(goodNews.test(text)||calm(text)!==text)&&!worry.test(calm(text));
 /** "no problem with squats", "no pain in my knee" and "my knee doesn't hurt" are good news too. */
-const notHurting=/\b(no|never had( any)?|without|zero) (pain|problems?|issues?|trouble) (in|with|doing|from|at|on) [^,]*|.*\b(does not|doesn't|do not|don't|never|no longer|not) (hurts?|bother(s|ing)?|hurting)\b.*/g;
+const notHurting=/\b(no|never had( any)?|without|zero) (pain|problems?|issues?|trouble) (in|with|doing|from|at|on) .*|.*\b(does not|doesn't|do not|don't|never|no longer|not) (hurts?|bother(s|ing)?|hurting)\b.*/g;
 /** "My knee is fine but my shoulder hurts" is two statements. "And" only splits when one half is good news and the other is not. */
-const phrases=(limitations:string)=>clauses(limitations).flatMap(text=>explicit(text)?[text]:text.split(/\b(?:but|however|although|though)\b/).flatMap(part=>{
+const phrases=(limitations:string)=>clauses(limitations).flatMap(text=>explicit(text)?[text]:text.split(/\b(?:but|however|although|though|while|whereas|yet|except(?: for)?(?= my\b)|apart from|other than|aside from)\b/).flatMap(part=>{
  const halves=part.split(/\band\b/);
- return halves.some(allGood)&&halves.some(x=>worry.test(x.replace(notHurting,' ')))?halves:[part];
+ return halves.some(allGood)&&halves.some(x=>worry.test(calm(x)))?halves:[part];
 })).map(x=>x.trim()).filter(Boolean);
 function read(limitations:string):Reading[]{
  return phrases(limitations).flatMap((text):Reading[]=>{
@@ -68,7 +69,12 @@ function read(limitations:string):Reading[]{
   return [{text,explicit:false,rules:[...[...movements,...muscles].filter(r=>r.words.test(left)),...areas.filter(r=>r.words.test(area))]}];
  });
 }
-export const limitRules=(limitations:string):Rule[]=>[...new Set(read(limitations).flatMap(x=>x.rules))];
+// A plan checks every exercise against the same note, so keep the last reading.
+let latest:{text:string;rules:Rule[]}={text:'',rules:[]};
+export function limitRules(limitations:string):Rule[]{
+ if(latest.text!==limitations)latest={text:limitations,rules:[...new Set(read(limitations).flatMap(x=>x.rules))]};
+ return latest.rules;
+}
 export function isExcluded(exercise:Exercise,limitations:string):boolean {
  if(!limitations.trim())return false;
  return clauses(limitations).some(t=>t===`exclude:exercise:${exercise.id}`||t===`exclude:pattern:${exercise.pattern}`||exercise.primaryMuscles.some(m=>t===`exclude:muscle:${m}`))||limitRules(limitations).some(r=>r.drops(exercise));

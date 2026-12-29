@@ -51,3 +51,20 @@ it('separates good news from the limit next to it',()=>{
  for(const text of ['no problem with squats','no pain in my knee',"my knee doesn't hurt",'my shoulder and knee are fine'])expect(exercises.some(e=>isExcluded(e,text)),text).toBe(false);
  for(const text of ['bad shoulder and knee',"my knee doesn't hurt unless I squat",'no squats and lunges'])expect(patterns(text).has('squat'),text).toBe(false);
 });
+it('never lets good news hide an injury named after it',()=>{
+ for(const text of ["my knee doesn't hurt and I have a bad shoulder",'no pain in my knee and shoulder hurts','no knee pain and a bad shoulder','everything is fine except my shoulder','I am healthy apart from a sore shoulder','no injuries but my shoulder is sore',"my knee doesn't hurt, bad shoulder"]){
+  expect(patterns(text).has('vertical_push'),text).toBe(false);expect(limitNote(text),text).toContain('shoulder');
+ }
+ expect(patterns("my knee doesn't hurt and I have a bad shoulder").has('squat')).toBe(true);
+});
+it('always acts on the injured area, however the good news is worded',()=>{
+ const areas=['shoulder','knee','lower back','wrist','elbow','hip','ankle','neck'],missed:string[]=[];
+ const dropped=(text:string)=>exercises.filter(e=>isExcluded(e,text)).map(e=>e.id);
+ for(const bad of areas){
+  const must=dropped(`bad ${bad}`);expect(must.length,bad).toBeGreaterThan(0);
+  for(const good of areas.filter(x=>x!==bad))for(const news of [`my ${good} is fine`,`no ${good} pain`,`my ${good} doesn't hurt`,`no pain in my ${good}`,`no problems with my ${good}`,`${good} is healed`])
+   for(const hurt of [`my ${bad} hurts`,`I have a bad ${bad}`,`sore ${bad}`,`${bad} injury`])for(const join of [' and ',' but ',', ','. ',' although ',', but '])
+    for(const text of [news+join+hurt,hurt+join+news]){const got=new Set(dropped(text));if(!must.every(id=>got.has(id)))missed.push(text)}
+ }
+ expect(missed.slice(0,12)).toEqual([]);
+});
