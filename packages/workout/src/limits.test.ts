@@ -44,3 +44,10 @@ it('fills a 90 minute session and leads a push day with its main lifts',()=>{
  expect(sets(day(90))).toBeGreaterThan(sets(day(60)));expect(day(60)[0].sets).toBeGreaterThanOrEqual(Math.max(...day(60).map(x=>x.sets)));
  expect(generatePlan({...profile,daysPerWeek:1},defaultEquipment[0],{restSeconds:600}).exercises.length).toBeGreaterThan(2);
 });
+it('separates good news from the limit next to it',()=>{
+ const kept=(text:string,...list:string[])=>{for(const p of list)expect(patterns(text).has(p as never),`${text}: ${p}`).toBe(true)};
+ kept('my knee is fine but my shoulder hurts','squat');expect(patterns('my knee is fine but my shoulder hurts').has('vertical_push')).toBe(false);
+ kept('bad shoulder and I love squats','squat');expect(patterns('bad shoulder and I love squats').has('vertical_push')).toBe(false);
+ for(const text of ['no problem with squats','no pain in my knee',"my knee doesn't hurt",'my shoulder and knee are fine'])expect(exercises.some(e=>isExcluded(e,text)),text).toBe(false);
+ for(const text of ['bad shoulder and knee',"my knee doesn't hurt unless I squat",'no squats and lunges'])expect(patterns(text).has('squat'),text).toBe(false);
+});

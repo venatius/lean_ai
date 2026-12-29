@@ -50,10 +50,18 @@ const worry=/\b(no|not|never|avoid|skip|exclude|bad|hurts?|pain\w*|sore|injur\w*
 const goodNews=/\b(fine|ok|okay|healthy|healed|recovered|love|like|enjoy|have an?|own an?|strong|good)\b/;
 type Reading={text:string;rules:Rule[];explicit:boolean};
 /** One reading per phrase, so a phrase Lean did not understand is never hidden behind one it did. */
+const allGood=(text:string)=>goodNews.test(text)&&!worry.test(text.replace(notHurting,' '));
+/** "no problem with squats", "no pain in my knee" and "my knee doesn't hurt" are good news too. */
+const notHurting=/\b(no|never had( any)?|without|zero) (pain|problems?|issues?|trouble) (in|with|doing|from|at|on) [^,]*|.*\b(does not|doesn't|do not|don't|never|no longer|not) (hurts?|bother(s|ing)?|hurting)\b.*/g;
+/** "My knee is fine but my shoulder hurts" is two statements. "And" only splits when one half is good news and the other is not. */
+const phrases=(limitations:string)=>clauses(limitations).flatMap(text=>explicit(text)?[text]:text.split(/\b(?:but|however|although|though)\b/).flatMap(part=>{
+ const halves=part.split(/\band\b/);
+ return halves.some(allGood)&&halves.some(x=>worry.test(x.replace(notHurting,' ')))?halves:[part];
+})).map(x=>x.trim()).filter(Boolean);
 function read(limitations:string):Reading[]{
- return clauses(limitations).flatMap((text):Reading[]=>{
+ return phrases(limitations).flatMap((text):Reading[]=>{
   if(explicit(text))return [{text,rules:[],explicit:true}];
-  const left=text.replace(allClear,' ').trim();
+  const left=(/\b(unless|except|only|when|if)\b/.test(text)?text:text.replace(notHurting,' ')).replace(allClear,' ').trim();
   if(!left||harmless.test(left)||goodNews.test(left)&&!worry.test(left))return [];
   // A press named with a body part ("shoulder press") is a movement, not a sore area.
   const area=left.replace(/\bshoulder press(es|ing)?\b/g,' ');
