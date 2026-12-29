@@ -1,21 +1,84 @@
+import { useState } from 'react';
+import { Activity, ArrowUpRight, Check, Droplets, Minus, Play, Plus, Scale, Utensils } from 'lucide-react';
+import { ReadinessSchema, WeightEntrySchema } from '@lean/shared';
+import { avatar } from '@lean/avatar';
 import { nutritionTargets } from './metrics';
 import { NutritionSummary } from './NutritionSummary';
-import { readableTitle } from './WorkoutInsights';
-import { ArrowUpRight, Droplets, Flame } from 'lucide-react';
-import { Card, SectionTitle, AsyncForm, Field, num } from './ui';
+import { readableTitle, setCount } from './WorkoutInsights';
+import { AsyncForm, Card, Choices, Field, Modal, SectionTitle, num, str } from './ui';
 import { useApp } from './store';
-import { now, today, uid, progress } from './model';
-import { ReadinessSchema } from '@lean/shared';
-import { avatar } from '@lean/avatar';
+import { now, progress, today, uid, type Water } from './model';
 import { TodayPlan } from './TodayPlan';
 import { estimatedSessionMinutes } from './planValidation';
-export function Home({navigate}:{navigate:(page:string,view?:string)=>void}){const a=useApp(),s=a.snapshot,t=nutritionTargets(a.workout,a.profile,s.settings),nutrition=a.food.totals(s.foods.filter(x=>today(x.occurredAt))),p=progress(s.sets,s.foods,s.weights,new Date(),s.cardio),water=s.water.filter(x=>today(x.occurredAt)).reduce((n,x)=>n+x.ml,0),checked=s.readiness.some(x=>today(x.occurredAt));const body=s.sets.some(x=>!x.warmup)?avatar.muscleStates(s.sets,[...a.workout.exercises,...s.exercises]).filter(x=>x.weeklySets>0).sort((x,y)=>x.recoveryPercent-y.recoveryPercent):[];return <>
- <div className="page-intro compact-intro"><div><p className="eyebrow">Today</p><h1>Hi {a.profile.name?.trim()||'there'}</h1><p>Your training and nourishment, at a glance.</p></div><div className="equipment-switch" aria-label="Training location">{(['HOME','GYM'] as const).map(id=><button key={id} aria-pressed={s.settings.activeEquipment===id} onClick={()=>a.switchEquipment(id)}>{id==='HOME'?'At home':'At the gym'}</button>)}</div></div>
- <div className="home-grid"><Card className="training-card today-card"><span className="eyebrow">Today’s workout</span><div className="training-content"><h2>{a.plan?readableTitle(a.plan.name):'Your next session'}</h2><p>{a.plan?`${a.plan.exercises.length} exercises · About ${estimatedSessionMinutes(a.plan)} min · ${s.settings.activeEquipment==='HOME'?'At home':'At the gym'}`:'Create a session around your equipment and energy.'}</p><button className="primary full" onClick={()=>navigate('workout')}>{s.sessions.some(x=>!x.endedAt)?'Resume workout':a.plan?'Open workout':'Build my workout'}<ArrowUpRight size={18}/></button></div></Card>
- <TodayPlan navigate={navigate}/>
- <Card className="nutrition-card home-nutrition"><SectionTitle title="Today’s nourishment" aside={<button className="text-button" onClick={()=>navigate('food')}>Food diary <ArrowUpRight size={16}/></button>}/><NutritionSummary totals={nutrition} targets={t} action={<button className="secondary full" onClick={()=>navigate('food')}>{nutrition.kcal===0?'Log your first meal':'Log food'}</button>}/><p className="fine-print">Your target is an estimate. Make room for what feels good.</p></Card>
- <Card className="home-checkin"><details open={!checked}><summary>{checked?"Check-in recorded · update":"Daily check-in"}</summary><p className="muted">Let today’s energy shape today’s volume.</p><AsyncForm label={checked?'Update check-in':'Save check-in'} onSubmit={async f=>{const r=ReadinessSchema.parse({id:uid(),sleepHours:num(f,'sleep'),soreness:num(f,'soreness'),energy:num(f,'energy'),occurredAt:now()});await a.save('readiness',r);a.reviewReadiness(r)}}><div className="form-grid three"><Field label="Sleep · hours"><input name="sleep" type="number" min="0" max="16" step="0.5" required/></Field><fieldset className="readiness-choices"><legend>Soreness</legend><div className="readiness-chips">{['None','Mild','Moderate','High','Very high'].map((text,index)=><label key={text}><input type="radio" name="soreness" value={index+1} required/><span>{text}</span></label>)}</div></fieldset><fieldset className="readiness-choices"><legend>Energy</legend><div className="readiness-chips">{['Very low','Low','Steady','Good','Great'].map((text,index)=><label key={text}><input type="radio" name="energy" value={index+1} required/><span>{text}</span></label>)}</div></fieldset></div></AsyncForm></details></Card>
- <Card className="body-snapshot"><SectionTitle title="Body snapshot"/><p className="muted">{body.length?`${readableTitle(body[body.length-1].muscle)}: ${Math.round(body[body.length-1].recoveryPercent)}% estimated recovery. ${readableTitle(body[0].muscle)}: ${Math.round(body[0].recoveryPercent)}%.`:'Log working sets to see recovery estimates for recently trained muscles.'}</p><button className="secondary" onClick={()=>navigate('body')}>Explore your body</button></Card>
- 
- <Card><SectionTitle title="Your progress"/><div className="stat-pair"><div><Flame/><strong>{p.streak}<small>day streak</small></strong></div><div><span className="level-mark">{p.level}</span><strong>{p.xp}<small>total XP</small></strong></div></div><div className="progress-track"><span style={{width:`${p.xp%250/250*100}%`}}/></div><p className="muted">{250-p.xp%250} XP to your next level. Built from your own logs.</p><div className="water-strip"><Droplets/><span><strong>{(water/1000).toFixed(2)} L</strong> water today</span><button onClick={async()=>{try{await a.save('water',{id:uid(),ml:250,occurredAt:now()} as {id:string});a.notify('250 ml water logged.')}catch{a.notify('Water could not be saved. Try again.')}}}>+ 250 ml</button></div></Card></div>
- </>}
+import { consistentWeeks, weekView } from './planTools';
+import { startSession, trainedToday } from './sessionFlow';
+
+type Navigate=(page:string,view?:string)=>void;
+const greeting=(hour=new Date().getHours())=>hour<5?'Up late':hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
+
+/** The one thing to do now: resume, start, or rest and see what is next. */
+function TodayCard({navigate}:{navigate:Navigate}){
+ const a=useApp(),s=a.snapshot,plan=a.plan,active=s.sessions.find(x=>!x.endedAt),finished=trainedToday(s),[busy,setBusy]=useState(false);
+ const week=weekView(s,a.profile),strength=(d:(typeof week)[number])=>d.items.some(x=>x.item.kind==='strength'&&!x.done);
+ const due=week.some(d=>(d.isToday||d.isPast)&&strength(d)),nextDay=week.find(d=>!d.isPast&&!d.isToday&&strength(d));
+ const title=plan?readableTitle(plan.name):'',meta=plan?`${plan.exercises.length} exercises · about ${estimatedSessionMinutes(plan)} min`:'';
+ const when=nextDay?new Date(`${nextDay.date}T12:00`).toLocaleDateString(undefined,{weekday:'long'}):'next week';
+ async function start(){if(!plan||busy)return;setBusy(true);try{await startSession(a,plan);navigate('workout')}catch{a.notify('The workout could not start. Try again.')}finally{setBusy(false)}}
+ const startButton=<button className="primary full" disabled={busy} onClick={()=>void start()}><Play size={18}/>Start workout</button>,openPlan=<button className="secondary full" onClick={()=>navigate('workout')}>{plan?'See the plan':'Create my session'}</button>;
+ const count=(id:string)=>s.sets.filter(x=>x.workoutId===id&&!x.warmup).length;
+ if(active)return <Card className="hero-card"><p className="hero-label">In progress</p><h2>{readableTitle(active.name)}</h2><p>{setCount(count(active.id))} logged so far</p><button className="primary full" onClick={()=>navigate('workout')}><Play size={18}/>Resume workout</button></Card>;
+ if(!plan)return <Card className="hero-card"><p className="hero-label">Today</p><h2>Your next session</h2><p>Built around your equipment and energy.</p>{openPlan}</Card>;
+ if(finished.length)return <Card className="hero-card"><p className="hero-label"><Check size={16} aria-hidden="true"/>Trained today</p><h2>{readableTitle(finished.at(-1)!.name)} done</h2><p>{setCount(finished.reduce((n,x)=>n+count(x.id),0))} logged. Next: {title}, {when}.</p>{openPlan}</Card>;
+ if(!due)return <Card className="hero-card"><p className="hero-label">Today</p><h2>Rest day</h2><p>Next: {title}, {when}. An easy walk or some mobility is plenty.</p>{openPlan}</Card>;
+ return <Card className="hero-card"><p className="hero-label">Today’s workout</p><h2>{title}</h2><p>{meta}</p><div className="hero-actions">{startButton}{openPlan}</div></Card>;
+}
+
+function CheckIn(){
+ const a=useApp(),checked=a.snapshot.readiness.filter(x=>today(x.occurredAt)).sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt))[0],[open,setOpen]=useState(false);
+ const words=['','Very low','Low','Steady','Good','Great'];
+ return <Card className="home-checkin"><details open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary><span>{checked?'Checked in':'How are you today?'}<small>{checked?`${checked.sleepHours} h sleep · ${words[checked.energy].toLowerCase()} energy`:'Three taps. Lean adjusts today’s sets.'}</small></span></summary>
+  <AsyncForm label={checked?'Update check-in':'Save check-in'} onSubmit={async f=>{const r=ReadinessSchema.parse({id:uid(),sleepHours:num(f,'sleep'),soreness:num(f,'soreness'),energy:num(f,'energy'),occurredAt:now()});await a.save('readiness',r);setOpen(false);a.reviewReadiness(r)}}>
+   <Choices name="sleep" legend="Sleep · hours" options={[['4','4 or less'],['5','5'],['6','6'],['7','7'],['8','8'],['9','9+']]}/>
+   <Choices name="energy" legend="Energy" options={words.slice(1).map((x,i)=>[String(i+1),x])}/>
+   <Choices name="soreness" legend="Soreness" options={['None','Mild','Moderate','High','Very high'].map((x,i)=>[String(i+1),x])}/>
+  </AsyncForm></details></Card>;
+}
+
+function QuickLog({navigate}:{navigate:Navigate}){
+ const a=useApp(),s=a.snapshot,[weighing,setWeighing]=useState(false),[busy,setBusy]=useState(false);
+ const lastWeight=[...s.weights].sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt))[0],days=lastWeight?Math.floor((Date.now()-Date.parse(lastWeight.occurredAt))/86400000):0;
+ async function water(){if(busy)return;setBusy(true);try{await a.save('water',{id:uid(),ml:250,occurredAt:now()} as Water);a.notify('250 ml of water added.')}catch{a.notify('Water could not be saved. Try again.')}finally{setBusy(false)}}
+ return <section className="quick-log" aria-label="Quick log">
+  <button onClick={()=>navigate('food')}><Utensils size={20}/><span>Food</span></button>
+  <button disabled={busy} onClick={()=>void water()}><Droplets size={20}/><span>Water<small>+250 ml</small></span></button>
+  <button onClick={()=>setWeighing(true)}><Scale size={20}/><span>Weight<small>{lastWeight?`${lastWeight.weightKg} kg${days>0?` · ${days}d ago`:''}`:'First one'}</small></span></button>
+  <button onClick={()=>navigate('workout','week')}><Activity size={20}/><span>Activity</span></button>
+  {weighing&&<Modal title="Log your weight" onClose={()=>setWeighing(false)}><AsyncForm label="Save weight" onSubmit={async f=>{await a.save('weight',WeightEntrySchema.parse({id:uid(),weightKg:num(f,'weight'),waistCm:str(f,'waist')?num(f,'waist'):undefined,occurredAt:now()}));setWeighing(false);a.notify('Weight saved.')}}>
+   <div className="form-grid"><Field label="Weight · kg"><input name="weight" type="number" inputMode="decimal" min="35" max="250" step="0.1" required autoFocus defaultValue={lastWeight?.weightKg??a.profile.weightKg}/></Field><Field label="Waist · cm (optional)"><input name="waist" type="number" inputMode="decimal" min="40" max="200" step="0.1"/></Field></div><p className="fine-print">Same time of day, a few mornings a week, gives the clearest trend.</p></AsyncForm></Modal>}
+ </section>;
+}
+
+function WaterToday(){
+ const a=useApp(),rows=a.snapshot.water.filter(x=>today(x.occurredAt)).sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt)),[busy,setBusy]=useState(false);
+ async function change(fn:()=>Promise<void>){if(busy)return;setBusy(true);try{await fn()}catch{a.notify('Water could not be saved. Try again.')}finally{setBusy(false)}}
+ return <div className="water-strip"><Droplets/><span><strong>{(rows.reduce((n,x)=>n+x.ml,0)/1000).toFixed(2)} L</strong> water today</span>
+  <button className="icon-button" aria-label="Remove the last water entry" disabled={busy||!rows.length} onClick={()=>void change(async()=>{await a.data.remove('water',rows[0].id,a.scope);await a.refresh()})}><Minus size={18}/></button>
+  <button className="icon-button" aria-label="Add 250 ml of water" disabled={busy} onClick={()=>void change(()=>a.save('water',{id:uid(),ml:250,occurredAt:now()} as Water))}><Plus size={18}/></button></div>;
+}
+
+export function Home({navigate}:{navigate:Navigate}){
+ const a=useApp(),s=a.snapshot,targets=nutritionTargets(a.workout,a.profile,s.settings),eaten=a.food.totals(s.foods.filter(x=>today(x.occurredAt)));
+ const p=progress(s.sets,s.foods,s.weights,new Date(),s.cardio),weeks=consistentWeeks(s,s.settings,a.profile);
+ const muscles=s.sets.some(x=>!x.warmup)?avatar.muscleStates(s.sets,[...a.workout.exercises,...s.exercises]).filter(x=>x.weeklySets>0).sort((x,y)=>x.recoveryPercent-y.recoveryPercent):[],tired=muscles.filter(x=>x.recoveryPercent<66);
+ return <>
+  <div className="page-intro compact-intro home-intro"><h1>{greeting()}, {a.profile.name?.trim()||'there'}</h1><div className="equipment-switch" aria-label="Training location">{(['HOME','GYM'] as const).map(id=><button key={id} aria-pressed={s.settings.activeEquipment===id} onClick={()=>a.switchEquipment(id)}>{id==='HOME'?'At home':'At the gym'}</button>)}</div></div>
+  <div className="home-columns">
+   <div className="stack"><TodayCard navigate={navigate}/><QuickLog navigate={navigate}/><CheckIn/><TodayPlan navigate={navigate}/></div>
+   <div className="stack">
+    <Card><SectionTitle title="Food today" aside={<button className="text-button" onClick={()=>navigate('food')}>Diary <ArrowUpRight size={16}/></button>}/><NutritionSummary totals={eaten} targets={targets}/><WaterToday/></Card>
+    <Card><SectionTitle title="Recovery" aside={<button className="text-button" onClick={()=>navigate('body')}>Body map <ArrowUpRight size={16}/></button>}/><p className="muted">{!muscles.length?'Log a workout to see which muscles are ready again.':tired.length?`Still recovering: ${tired.slice(0,4).map(x=>x.muscle.replaceAll('_',' ')).join(', ')}.`:'Everything you trained this week is ready again.'}</p></Card>
+    <Card><SectionTitle title="Your progress"/><div className="stat-pair"><div><strong>{p.level}<small>level</small></strong></div><div><strong>{s.sessions.filter(x=>x.endedAt).length}<small>workouts</small></strong></div><div><strong>{weeks}<small>{weeks===1?'steady week':'steady weeks'}</small></strong></div></div><div className="progress-track" role="img" aria-label={`${p.xp%250} of 250 points to the next level`}><span style={{width:`${p.xp%250/250*100}%`}}/></div><p className="muted">{250-p.xp%250} points to level {p.level+1}, from what you log.</p></Card>
+   </div>
+  </div>
+ </>;
+}

@@ -78,3 +78,23 @@
 .focus-navigation{margin-bottom:4px!important}
 .app-shell .plan-insights summary{display:flex}
 @media(max-width:767px){.app-main:has(.workout-focus) .topbar{display:none}.app-main:has(.workout-focus) #main-content{padding-top:calc(12px + env(safe-area-inset-top))}}
+/* Home: what to do now, quick logging, then the day. */
+.home-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.hero-card{background:linear-gradient(130deg,var(--body-burgundy),var(--surface) 75%)}
+.app-shell .hero-card h2{font:400 34px/1.1 var(--font-display);letter-spacing:-.02em}
+.hero-label{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:14px;color:var(--accent)}
+.hero-actions{display:grid;gap:8px}
+.quick-log{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.quick-log>button{flex-direction:column;gap:6px;min-height:84px;padding:12px 4px;border-radius:20px;background:var(--surface);font-size:14px;justify-content:flex-start}
+.quick-log svg{color:var(--accent)}
+.quick-log small{display:block;color:var(--muted);margin-top:2px}
+.home-checkin details{padding:0;border:0}
+.home-checkin summary{min-height:48px;font-size:16px;font-weight:600}
+.home-checkin summary small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
+.home-checkin form{margin-top:16px}
+@media(max-width:900px){.home-columns{grid-template-columns:minmax(0,1fr);gap:16px}}
+@media(max-width:767px){.home-intro h1{margin-bottom:0}.home-intro .equipment-switch{margin-top:16px}.app-shell .home-checkin.card{padding:12px 20px}}
+/* Some dialogs open outside the app shell and were falling back to system fonts and tight corners. */
+dialog{--font-body:LeanGeist,'Segoe UI',Arial,sans-serif;--font-display:LeanInstrument,Georgia,serif;--radius-sm:20px;font-family:var(--font-body)}
+dialog .form-actions .primary{width:100%}
+dialog .form-actions+.secondary,dialog form+.secondary{margin-top:8px}
