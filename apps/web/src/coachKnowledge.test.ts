@@ -60,3 +60,7 @@ it('gives gaining and losing the right way round, and covers beginner basics',()
  for(const [text,part] of [['why am I not gaining weight','add about 200 to 300'],['am I gaining weight too fast','quarter to half a percent'],['why am I not losing weight?','trim about'],['how many reps should I do','6 to 15'],['should I bulk or cut','maintenance'],['can I train with a cold','head cold'],['how do I do a deadlift','deadlift:'],['how do I do a curl','url:'],['should I fast?','do not need to'],['how many days should I train','Three or four'],['are steroids safe','stay away'],['I am nervous about the gym','very common'],['I want to stop eating for 2 days to cut','will not help'],['how to stop eating junk food','Nothing is banned']])expect(ask(text),text).toContain(part);
  expect(ask('when should I change my shoes')??'').not.toContain('months');expect(ask('how many sets did I do today?')).toContain('No training is logged');
 });
+it('logs food said the natural way, with the meal or time on the end',()=>{
+ for(const text of ['I had 200g chicken breast for lunch','I ate 200 g chicken breast for my dinner','log 200 g chicken breast today'])expect(foodCommand(text,{snapshot:structuredClone(emptySnapshot)}),text).toMatchObject({type:'log_food',grams:200,name:'chicken breast'});
+ expect(foodCommand('I had 200g chicken breast yesterday',{snapshot:structuredClone(emptySnapshot)})).toBeNull();
+});

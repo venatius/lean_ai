@@ -47,3 +47,11 @@ it('moves a session done early to the day it happened without inflating the week
  expect(count('strength',week)).toBe(3);expect(count('activity',week)).toBe(1);
  expect(week[0].items.some(x=>x.item.kind==='strength')).toBe(false);
 });
+it('only asks a new person for what was still possible in their first week',()=>{
+ const joined={...profile,createdAt:new Date('2026-12-24T09:00:00').toISOString()} as Profile,late=new Date('2026-12-24T12:00:00');
+ const week=weekView({settings,sessions:[],cardio:[]},joined,late);
+ expect(week.slice(0,3).every(d=>d.items.length===0)).toBe(true);
+ const first=weekProgress({sessions:[],cardio:[]},settings,joined,'2026-12-21');
+ expect(first.goal).toBe(week.flatMap(d=>d.items).length);expect(first.goal).toBeLessThan(5);
+ expect(weekProgress({sessions:[],cardio:[]},settings,joined,'2026-12-28').goal).toBe(5);
+});

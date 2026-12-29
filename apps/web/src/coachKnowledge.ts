@@ -154,7 +154,8 @@ function dailyNeed(t:string,data:CoachData):string|null{
 }
 /** "Log 3 eggs" becomes a proposal to review, only when the food and the amount are both clear. */
 export function foodCommand(text:string,{snapshot:s}:Pick<CoachData,'snapshot'>):VoiceTool|null{
- const typed=tidy(text).match(/^(?:please )?(?:log|add|i ate|i had|i just had|i just ate|ate|had) (.+)$/)?.[1];if(!typed||/\b(and|km|minutes?|reps?|sets?|weight|water)\b/.test(typed))return null;
+ const said=tidy(text).replace(/ (?:for|at|with) (?:my )?(?:breakfast|lunch|dinner|(?:a )?snack|supper)(?: today)?$| (?:today|just now|this morning|this afternoon|this evening|tonight)$/,'');
+ const typed=said.match(/^(?:please )?(?:log|add|i ate|i had|i just had|i just ate|ate|had) (.+)$/)?.[1];if(!typed||/\b(and|km|minutes?|reps?|sets?|weight|water)\b/.test(typed))return null;
  const quantity=splitQuantity(typed),{products,guess}=lookup(quantity.name,[...typicalFoods,...s.products]),grams=products[0]&&!guess?typedGrams(products[0],quantity):undefined;
  return grams?{type:'log_food',grams,name:quantity.name}:null;
 }

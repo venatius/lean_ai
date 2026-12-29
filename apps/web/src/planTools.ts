@@ -22,14 +22,17 @@ export const activityLogs=(rows:Cardio[]):ActivityLog[]=>rows.map(x=>({type:acti
 export const mobilityDone=(rows:Cardio[])=>rows.filter(x=>activityType(x)==='mobility').length;
 export const amountLabel=(x:ActivityTarget)=>x.distanceKm!==undefined?`${x.distanceKm} km`:`${x.minutes} min`;
 export type WeekView={date:string;isToday:boolean;isPast:boolean;items:{item:WeekItem;done:boolean;label:string;detail:string}[]}[];
+/** The day this person set Lean up. Nothing before it was ever planned or missed. */
+const joinedDay=(profile:Profile)=>{const d=new Date(profile.createdAt);return Number.isNaN(d.getTime())?'':dayKey(d)};
 /** This Monday-to-Sunday plan with what was actually logged on each day. */
 export function weekView(s:Pick<Snapshot,'settings'|'sessions'|'cardio'>,profile:Profile,at=new Date()):WeekView {
  const preferences=trainingPreferences(s.settings),monday=new Date(`${weekKey(at)}T12:00`),today=dayKey(at),logs=activityLogs(s.cardio);
+ const joined=joinedDay(profile);
  const week:WeekView=buildWeek(profile,preferences).map(day=>{
   const d=new Date(monday);d.setDate(d.getDate()+day.weekday);const date=dayKey(d);
   const strength=s.sessions.filter((x:Session)=>x.endedAt&&dayKey(x.startedAt)===date).length,moves=s.cardio.filter(x=>dayKey(x.occurredAt)===date).map(activityType);
-  return {date,isToday:date===today,isPast:date<today,items:day.items.map(item=>{
-   if(item.kind==='strength')return {item,done:strength>0,label:'Strength',detail:`${profile.sessionMinutes} min`};
+  return {date,isToday:date===today,isPast:date<today,items:(date<joined?[]:day.items).map(item=>{
+   if(item.kind==='strength')return {item,done:strength>0,label:'Strength',detail:`up to ${profile.sessionMinutes} min`};
    if(item.kind==='mobility')return {item,done:moves.includes('mobility'),label:'Mobility',detail:`${preferences.mobilityMinutes} min`};
    return {item,done:moves.includes(item.type),label:activityInfo[item.type].label,detail:amountLabel(nextActivity(item.type,logs,at))};
   })};
@@ -52,11 +55,15 @@ export function weekView(s:Pick<Snapshot,'settings'|'sessions'|'cardio'>,profile
 type WeekLogs=Pick<Snapshot,'sessions'|'cardio'>;
 /** Counts sessions, not weekdays, so moving a workout to another day still counts. */
 export function weekProgress(s:WeekLogs,settings:Settings,profile:Profile,week=weekKey()){
- const p=trainingPreferences(settings),inWeek=(date:string)=>weekKey(new Date(date))===week;
+ const p=trainingPreferences(settings),joined=joinedDay(profile),monday=new Date(`${week}T12:00`);
+ // Someone who joins midweek is only asked for what was still possible that week.
+ const left=joined&&weekKey(new Date(`${joined}T12:00`))===week?buildWeek(profile,p).filter(day=>{const d=new Date(monday);d.setDate(d.getDate()+day.weekday);return dayKey(d)>=joined}).flatMap(day=>day.items):null;
+ const goalFor=(usual:number,match:(x:WeekItem)=>boolean)=>left?left.filter(match).length:usual;
+ const inWeek=(date:string)=>weekKey(new Date(date))===week;
  const cardio=s.cardio.filter(x=>inWeek(x.occurredAt)).map(activityType);
- const parts=[{label:'Strength',done:s.sessions.filter(x=>x.endedAt&&inWeek(x.startedAt)).length,goal:profile.daysPerWeek},
-  ...p.activities.map(x=>({label:activityInfo[x.type].label,done:cardio.filter(t=>t===x.type).length,goal:x.perWeek})),
-  {label:'Mobility',done:cardio.filter(t=>t==='mobility').length,goal:p.mobilityDays}].filter(x=>x.goal>0);
+ const parts=[{label:'Strength',done:s.sessions.filter(x=>x.endedAt&&inWeek(x.startedAt)).length,goal:goalFor(profile.daysPerWeek,x=>x.kind==='strength')},
+  ...p.activities.map(x=>({label:activityInfo[x.type].label,done:cardio.filter(t=>t===x.type).length,goal:goalFor(x.perWeek,i=>i.kind==='activity'&&i.type===x.type)})),
+  {label:'Mobility',done:cardio.filter(t=>t==='mobility').length,goal:goalFor(p.mobilityDays,x=>x.kind==='mobility')}].filter(x=>x.goal>0);
  const goal=parts.reduce((n,x)=>n+x.goal,0),done=parts.reduce((n,x)=>n+Math.min(x.goal,x.done),0);
  return {parts,goal,done,percent:goal?done/goal*100:0};
 }
