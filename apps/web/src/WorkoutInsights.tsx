@@ -1,6 +1,14 @@
 import type { EquipmentProfile, Exercise } from '@lean/shared';
 import { Card, Notice } from './ui';
-export function readableTitle(value:string){const text=value.replaceAll('_',' ');return text.charAt(0).toUpperCase()+text.slice(1);}
+/** Plans are stored as "upper lower 2"; show the session people actually do. */
+function sessionTitle(value:string){
+ return value.replace(/^(upper[ _]lower|full[ _]body|ppl) (\d+)$/i,(_,split:string,day:string)=>{
+  const n=Number(day)-1,kind=split.toLowerCase();
+  return kind.startsWith('upper')?['Upper body','Lower body'][n%2]:kind==='ppl'?['Push day','Pull day','Leg day'][n%3]:`Full body ${['A','B'][n%2]}`;
+ });
+}
+export const setCount=(n:number)=>`${n} ${n===1?'set':'sets'}`;
+export function readableTitle(value:string){const text=sessionTitle(value).replaceAll('_',' ');return text.charAt(0).toUpperCase()+text.slice(1);}
 export function loadLabel(weight:number,kind:Exercise['loadType']){return kind==='bodyweight'?'Bodyweight':weight>0?`${weight} kg${kind==='per_dumbbell'?' per hand':''}`:'Choose load';}
 export function isCriticalWarning(value:string){return /no feasible|only explicit|injury|limitation|unavailable|not available|exclude:/i.test(value);}
 export function warningText(value:string,equipment:EquipmentProfile){

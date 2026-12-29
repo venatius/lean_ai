@@ -103,7 +103,7 @@ export function suggestProgression(exercise:Exercise,logs:SetLog[],equipment:Equ
   const durations=session.map(log=>log.durationSeconds).filter((duration):duration is number=>duration!==undefined);
   const duration=durations.length?Math.min(...durations):20;
   const load=ex.loadType==='bodyweight'?0:ex.loadType==='per_dumbbell'?Number((gear.dumbbellMinKg+Math.floor((clamp(last?.weightKg??gear.dumbbellMinKg,gear.dumbbellMinKg,limitKg(gear))-gear.dumbbellMinKg)/gear.dumbbellStepKg)*gear.dumbbellStepKg).toFixed(3)):last?.weightKg??0;
-  return {weightKg:load,reps:1,durationSeconds:Math.min(60,duration+(last&&last.rpe<10?5:0)),tempo:'controlled',note:'Timed hold/carry: seconds are separate from the legacy reps=1 placeholder. Hold at RPE 10; review a harder variation at 60 seconds.'};
+  return {weightKg:load,reps:1,durationSeconds:Math.min(60,duration+(last&&last.rpe<10?5:0)),tempo:'controlled',note:'Add five seconds each session. Stay at the same time after an all-out set, and try a harder variation once you reach 60 seconds.'};
  }
  if(ex.loadType==='bodyweight'&&last&&last.reps>=ex.repMax&&last.rpe<10) return {weightKg:0,reps:last.reps,tempo:'3–4 s eccentric',note:'Rep ceiling reached; slow the lowering phase, then add pauses and consider a harder feasible variation.'};
  if(ex.loadType==='bodyweight') return {weightKg:0,reps:last?Math.min(ex.repMax,last.reps+(last.rpe<10?1:0)):ex.repMin,tempo:'controlled',note:last?.rpe===10?'Hold reps until effort falls below RPE 10.':last?'Progress bodyweight reps before a harder variation.':'Bodyweight only; no external load.'};

@@ -6,7 +6,7 @@ import {AsyncForm,Card,Field,Modal,Notice,num,str} from './ui';
 import {dateFromInput,localDateTime,now,uid} from './model';
 import type {Session} from './model';
 import {ExerciseImage} from './ExerciseImage';
-import {loadLabel,warningText} from './WorkoutInsights';
+import {loadLabel,readableTitle,warningText} from './WorkoutInsights';
 import {workoutFocusValues} from './workoutFocusValues';
 
 export function WorkoutFocus({plan,session,onExit,onFinish}:{plan:WorkoutPlan;session:Session;onExit:()=>void;onFinish:()=>void}){
@@ -45,7 +45,7 @@ function FocusLogger({exercise,planned,session,nextName,onFinish}:{exercise:Exer
 }
 
 export function WorkoutFinishReview({session,logs,exercises,onClose,onConfirm}:{session:Session;logs:SetLog[];exercises:Exercise[];onClose:()=>void;onConfirm:()=>Promise<void>}){
- return <Modal title="Finish this workout?" onClose={onClose}><p>{logs.length} {logs.length===1?'set saved':'sets saved'} · {logs.filter(x=>!x.warmup).length} working · {logs.filter(x=>x.warmup).length} warm-up</p><p>{session.name}. Finishing retains every saved set and stops your rest timer.</p>{logs.length?<ul className="finish-set-review">{logs.map((log,i)=><li key={log.id}>{i+1}. {exercises.find(e=>e.id===log.exerciseId)?.name??'Unavailable exercise'} · {log.durationSeconds?`${log.durationSeconds} seconds`:`${log.reps} reps`} · {log.weightKg} kg · RPE {log.rpe}{log.warmup?' · warm-up':''}</li>)}</ul>:<Notice>No sets have been saved in this workout.</Notice>}<AsyncForm label="Confirm finish workout" onSubmit={onConfirm}><p className="fine-print">Only confirm when you are ready to end this session.</p></AsyncForm><button className="secondary full" onClick={onClose}>Keep training</button></Modal>;
+ return <Modal title="Finish this workout?" onClose={onClose}><p>{logs.length} {logs.length===1?'set saved':'sets saved'} · {logs.filter(x=>!x.warmup).length} working · {logs.filter(x=>x.warmup).length} warm-up</p><p>{readableTitle(session.name)}. Finishing retains every saved set and stops your rest timer.</p>{logs.length?<ul className="finish-set-review">{logs.map((log,i)=><li key={log.id}>{i+1}. {exercises.find(e=>e.id===log.exerciseId)?.name??'Unavailable exercise'} · {log.durationSeconds?`${log.durationSeconds} seconds`:`${log.reps} reps`} · {log.weightKg} kg · RPE {log.rpe}{log.warmup?' · warm-up':''}</li>)}</ul>:<Notice>No sets have been saved in this workout.</Notice>}<AsyncForm label="Confirm finish workout" onSubmit={onConfirm}><p className="fine-print">Only confirm when you are ready to end this session.</p></AsyncForm><button className="secondary full" onClick={onClose}>Keep training</button></Modal>;
 }
 
 /** Untouched logging means now; explicitly edited dates keep their exact local-time meaning. */
