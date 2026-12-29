@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { ProfileSchema, type Profile } from '@lean/shared';
 import { AsyncForm, Choices, Field, num, str } from './ui';
-import { activityOptions, goalOptions, paces, ProfileWizard, withCurrent } from './ProfileWizard';
+import { activityOptions, goalOptions, paces, ProfileWizard, withCurrent, type SaveProfile } from './ProfileWizard';
 import { LimitsField } from './LimitsField';
 export type ProfileSection='you'|'goal'|'limits';
 /** Setup for a new person, or one short sheet at a time for an existing profile. */
-export function ProfileForm({profile,section='you',onSave}:{profile?:Profile;section?:ProfileSection;onSave:(p:Profile,place?:'HOME'|'GYM')=>Promise<void>}){
+export function ProfileForm({profile,section='you',onSave}:{profile?:Profile;section?:ProfileSection;onSave:SaveProfile}){
  const [goal,setGoal]=useState<Profile['goal']>(profile?.goal??'maintain');
  if(!profile)return <ProfileWizard onSave={onSave}/>;
  const save=(changes:Partial<Profile>)=>onSave(ProfileSchema.parse({...profile,...changes}));

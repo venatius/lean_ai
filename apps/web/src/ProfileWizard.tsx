@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
-import {ProfileSchema,type Profile} from '@lean/shared';
+import {ACTIVITY_TYPES,ProfileSchema,type ActivityType,type Profile} from '@lean/shared';
+import {activityInfo} from '@lean/workout';
 import {Choices,Field,Notice,num,str} from './ui';
 import {LimitsField} from './LimitsField';
 import {now} from './model';
@@ -11,7 +12,8 @@ export const goalOptions:[Profile['goal'],string][]=[['bulk','Build muscle'],['c
 export const activityOptions:[string,string][]=[['1.2','Mostly sitting'],['1.375','Lightly active, some walking'],['1.55','Moderately active, on my feet'],['1.725','Very active, physical work or daily sport'],['1.9','Extremely active']];
 /** Keeps a saved value that is not one of the usual choices, so opening a form never changes it. */
 export const withCurrent=(options:string[][],value:string,text:string)=>options.some(([id])=>id===value)?options:[[value,text],...options];
-export function ProfileWizard({onSave}:{onSave:(p:Profile,place?:'HOME'|'GYM')=>Promise<void>}){
+export type SaveProfile=(p:Profile,place?:'HOME'|'GYM',sports?:ActivityType[])=>Promise<void>;
+export function ProfileWizard({onSave}:{onSave:SaveProfile}){
  const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[goal,setGoal]=useState<Goal>(''),[error,setError]=useState('');
  const form=useRef<HTMLFormElement>(null),heading=useRef<HTMLHeadingElement>(null),lock=useRef(false);
  useEffect(()=>{if(step>0)heading.current?.focus()},[step]);
@@ -28,7 +30,7 @@ export function ProfileWizard({onSave}:{onSave:(p:Profile,place?:'HOME'|'GYM')=>
   try{
    const f=new FormData(e.currentTarget),parsed=ProfileSchema.safeParse({id:'profile',name:str(f,'name'),age:num(f,'age'),sex:str(f,'sex'),heightCm:num(f,'height'),weightKg:num(f,'weight'),bodyFatPercent:str(f,'bodyFat')?num(f,'bodyFat'):undefined,activityFactor:num(f,'activity'),goal:str(f,'goal'),targetRateKgPerWeek:num(f,'rate'),daysPerWeek:num(f,'days'),sessionMinutes:num(f,'minutes'),limitations:str(f,'limitations'),createdAt:now()});
    if(!parsed.success)throw Error(`Please check your profile: ${parsed.error.issues[0]?.message??'some details are invalid.'}`);
-   await onSave(parsed.data,str(f,'place')==='GYM'?'GYM':'HOME');
+   await onSave(parsed.data,str(f,'place')==='GYM'?'GYM':'HOME',f.getAll('sport') as ActivityType[]);
   }catch(e){setError(e instanceof Error?e.message:'Your profile could not save. Please try again.')}finally{lock.current=false;setBusy(false)}
  }
  return <form ref={form} className="profile-form profile-wizard" noValidate onSubmit={submit}>
@@ -49,6 +51,7 @@ export function ProfileWizard({onSave}:{onSave:(p:Profile,place?:'HOME'|'GYM')=>
    <Choices name="place" legend="Where will you train first?" hint="Home starts with dumbbells to 12 kg, a bench and a pull-up bar. Change what you own in Settings." defaultValue="HOME" options={[['HOME','At home'],['GYM','At the gym']]}/>
    <Choices name="days" legend="Strength days each week" defaultValue="4" options={['1','2','3','4','5','6'].map(x=>[x,x])}/>
    <Choices name="minutes" legend="Time for one session" defaultValue="60" options={['30','45','60','75','90'].map(x=>[x,`${x} min`])}/>
+   <fieldset className="readiness-choices"><legend>Sports you also do (optional)</legend><div className="readiness-chips">{ACTIVITY_TYPES.filter(x=>x!=='other').map(x=><label key={x}><input type="checkbox" name="sport" value={x}/><span>{activityInfo[x].label}</span></label>)}</div><small className="muted">Each starts at once a week, spaced around your strength days. Change it any time in Workout, then Week.</small></fieldset>
    <LimitsField/>
   </div>
   <p className="fine-print">Calorie targets and recovery are estimates. Your measurements stay in your local account until you choose to connect sync.</p>
