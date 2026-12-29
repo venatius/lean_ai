@@ -200,6 +200,8 @@ function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[],t
    if(accessory&&!selected.includes(accessory)) selected.push(accessory);
   }
   for(const accessory of pool.filter(ex=>ex.primaryMuscles.length===1&&ex.secondaryMuscles.length===0)) if(!selected.includes(accessory))selected.push(accessory);
+  // Limits or little equipment can empty a day. Fill it with other lifts for the same muscles, then core work.
+  for(const extra of [...pool,...available.filter(ex=>ex.pattern==='core')].filter(ex=>ex.pattern!=='cardio').sort((a,b)=>Number(b.pattern!=='core')-Number(a.pattern!=='core')||score(b,gear,history,exercises.indexOf(b))-score(a,gear,history,exercises.indexOf(a))))if(selected.length<5&&!selected.includes(extra))selected.push(extra);
   // Fit a useful number of movements before allocating sets. Main split patterns
   // retain priority; rotate accessories toward muscles not yet covered this week.
   const maxMovements=Math.max(1,Math.floor((profile.sessionMinutes-5)/Math.max(5,7*(restFor('core',tuning)+45)/135)));
