@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { FoodProductSchema } from '@lean/shared';
-import { food, lookup, servingsFor, splitQuantity, typicalFoods } from './index';
+import { food, lookup, servingsFor, splitQuantity, typedGrams, typicalFoods } from './index';
 it('keeps every typical food valid, unique and in line with its own macros',()=>{
  expect(new Set(typicalFoods.map(x=>x.id)).size).toBe(typicalFoods.length);
  for(const p of typicalFoods){
@@ -31,5 +31,10 @@ it('reads a quantity in front of a food and labels guesses as guesses',()=>{
  expect(food.search('2 eggs',typicalFoods)[0].id).toBe('usda:173424');expect(food.search('150 g rice',typicalFoods)[0].id).toBe('typical:rice');
  for(const [query,name] of [['beer','Beer'],['pear','Pear'],['sugar','Sugar, white']])expect(food.search(query,typicalFoods)[0].name).toBe(name);
  expect(lookup('eggs',typicalFoods).guess).toBe(false);expect(lookup('chiken',typicalFoods).guess).toBe(true);
- expect(splitQuantity('two slices of bread')).toEqual({name:'bread',count:2});
+ expect(splitQuantity('two slices of bread')).toEqual({name:'bread',count:2,unit:'slice'});
+});
+it('turns a typed amount into grams',()=>{
+ const grams=(text:string)=>{const q=splitQuantity(text),p=lookup(text,typicalFoods).products[0];return p&&typedGrams(p,q)};
+ for(const [text,g] of [['4 eggs',200],['200g chicken',200],['chicken 200g',200],['500 ml milk',500],['1 tbsp peanut butter',16],['two slices of bread',60],['2 bananas',240],['1 cup rice',160],['0.5 kg potato',500]] as [string,number][])expect(grams(text),text).toBe(g);
+ expect(grams('eggs')).toBeUndefined();
 });

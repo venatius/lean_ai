@@ -2,7 +2,7 @@ import { FoodEntrySchema, FoodProductSchema, NutrientsSchema, VisionResultSchema
 import { starterFoods, fruitVegetableIds } from './starter';
 import { normalizeOFF, normalizeUSDA, validateBarcode } from './normalize';
 import { preparePhoto } from './photo';
-import { typicalFruitVeg } from './typical';
+import { servingsFor, typicalFruitVeg } from './typical';
 export { isTypical, servingsFor, typicalFoods, type Serving } from './typical';
 export { normalizeOFF, normalizeUSDA, validateBarcode, preparePhoto };
 export { starterProvenance } from './starter';
@@ -36,11 +36,23 @@ function oneSlip(typed:string,word:string):boolean{
 }
 const numbers:Record<string,number>={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,half:.5};
 /** Splits "2 eggs" or "150 g chicken" into the food and how much of it was typed. */
-export function splitQuantity(query:string):{name:string;count?:number;grams?:number}{
- const text=query.trim().toLowerCase(),weight=text.match(/^(\d+(?:\.\d+)?)\s*(?:g|gm|grams?)\s+(?:of\s+)?(.+)$/);
- if(weight)return {name:weight[2],grams:+weight[1]};
- const count=text.match(/^(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|half)\s+(?:(?:cups?|slices?|pieces?|bowls?|glass(?:es)?|cans?|scoops?|plates?|servings?)\s+(?:of\s+)?)?(?:an?\s+)?(.+)$/);
- return count?{name:count[2],count:numbers[count[1]]??+count[1]}:{name:query};
+export type Quantity={name:string;count?:number;grams?:number;unit?:string};
+export function splitQuantity(query:string):Quantity{
+ const text=query.trim().toLowerCase(),scale=(unit:string)=>/^(kg|l|lit)/.test(unit)?1000:1,weight='(\\d+(?:\\.\\d+)?)\\s*(kg|g|gm|grams?|ml|l|lit(?:er|re)s?)';
+ const before=text.match(new RegExp(`^${weight}\\s+(?:of\\s+)?(.+)$`)),after=text.match(new RegExp(`^(.+?)\\s+${weight}$`));
+ if(before)return {name:before[3],grams:+before[1]*scale(before[2])};
+ if(after)return {name:after[1],grams:+after[2]*scale(after[3])};
+ const count=text.match(/^(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|half)\s+(?:(tbsp|tsp|tablespoon|teaspoon|cup|slice|piece|bowl|glass|can|scoop|plate|serving|handful)(?:e?s)?\s+(?:of\s+)?)?(?:an?\s+)?(.+)$/);
+ return count?{name:count[3],count:numbers[count[1]]??+count[1],...(count[2]?{unit:count[2].replace('tablespoon','tbsp').replace('teaspoon','tsp')}:{})}:{name:query};
+}
+const spoons:Record<string,number>={tbsp:15,tsp:5,cup:240,glass:250};
+/** Grams for a typed amount, from the food's own servings where they exist. Undefined when nothing was typed. */
+export function typedGrams(product:Pick<FoodProduct,'id'>,{count,grams,unit}:Quantity):number|undefined{
+ if(grams!==undefined)return grams>0&&grams<=5000?grams:undefined;if(count===undefined)return undefined;
+ const servings=servingsFor(product),named=(test:RegExp)=>servings.find(x=>test.test(x.label.toLowerCase()));
+ const one=unit?named(new RegExp(`^(1 )?${unit}\\b`))?.grams??spoons[unit]:undefined;
+ const total=count*(one??(named(/^(whole|medium)\b/)??named(/^1\b/)??servings[0]).grams);
+ return total>0&&total<=5000?Math.round(total*10)/10:undefined;
 }
 /** Ranked matches, and whether they are only a guess at what was typed. */
 export function lookup(query:string,cached:FoodProduct[]=[]):{products:FoodProduct[];guess:boolean} {
