@@ -9,9 +9,15 @@ export function Choices({name,legend,options,hint,value,defaultValue,onChange,re
  return <fieldset className="readiness-choices"><legend>{legend}</legend><div className={`readiness-chips ${stacked?'is-stacked':''}`}>{options.map(([id,text])=><label key={id}><input type="radio" name={name} value={id} required={required} {...(onChange?{checked:value===id,onChange:()=>onChange(id)}:{defaultChecked:defaultValue===id})}/><span>{text}</span></label>)}</div>{hint&&<small className="muted">{hint}</small>}</fieldset>;
 }
 export function Notice({children,error=false,tier}:{children:ReactNode;error?:boolean;tier?:'blocking'|'heads_up'|'detail'}){const kind=error?'blocking':tier??'heads_up';return <div className={`notice notice-${kind} ${error?'error':''}`} role={kind==='blocking'?'alert':kind==='heads_up'?'status':undefined}>{children}</div>}
+/** Validation libraries report raw JSON; show the first problem as a sentence instead. */
+function plainError(e:unknown){
+ const issue=(e as {issues?:{message?:string;path?:PropertyKey[]}[]}|null)?.issues?.[0];
+ if(issue)return `Check ${issue.path?.length?String(issue.path[0]).replace(/([A-Z])/g,' $1').toLowerCase():'the details'}: ${issue.message??'something is not valid'}.`;
+ return e instanceof Error?e.message:'Could not save. Your changes have not been confirmed.';
+}
 export function AsyncForm({onSubmit,children,label='Save',className='',after}:{onSubmit:(data:FormData)=>Promise<void>;children:ReactNode;label?:string;className?:string;after?:ReactNode}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');const lock=useRef(false);
- async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await onSubmit(new FormData(e.currentTarget))}catch(e){setError(e instanceof Error?e.message:'Could not save. Your changes have not been confirmed.')}finally{lock.current=false;setBusy(false)}}
+ async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await onSubmit(new FormData(e.currentTarget))}catch(e){setError(plainError(e))}finally{lock.current=false;setBusy(false)}}
  return <form onSubmit={submit} className={className}>{children}{error&&<Notice error>{error}</Notice>}<div className="form-actions"><button className="primary" disabled={busy}>{busy?'Saving…':label}<ArrowRight size={17}/></button>{after}</div></form>
 }
 export function Modal({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}){const titleId=useId();const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{const d=ref.current;d?.showModal();return()=>d?.close()},[]);return <dialog ref={ref} aria-labelledby={titleId} onCancel={onClose} onClick={e=>{if(e.target===e.currentTarget)onClose()}}><div className="modal-head"><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close dialog"><X/></button></div>{children}</dialog>}
