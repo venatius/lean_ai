@@ -22,3 +22,8 @@ it('recognizes repeated starting guidance without swallowing critical feasibilit
  expect(isStartingLoadNote('Review starting loads; different implements need review.')).toBe(true);
  expect(isStartingLoadNote('No feasible exercise for your injury exclusion.')).toBe(false);
 });
+it('lets the plan move an old zero-weight log forward but never drops a real load',()=>{
+ const options={plannedAt:'2026-10-19T10:00:00.000Z'},next={...planned,weightKg:0,reps:9};
+ expect(workoutFocusValues(exercise,next,[log({weightKg:0,reps:8})],gear,options).reps).toBe(9);
+ expect(workoutFocusValues(exercise,next,[log({weightKg:6,reps:8})],gear,options).weight).toBe(6);
+});

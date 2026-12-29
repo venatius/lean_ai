@@ -6,7 +6,7 @@ export function workoutFocusValues(exercise:Exercise,planned:PlannedExercise,log
  const same=logs.filter(x=>x.exerciseId===exercise.id&&x.equipmentId===equipment.id&&(timed?Boolean(x.durationSeconds):!x.durationSeconds)).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
  const current=options.sessionId?same.find(x=>x.workoutId===options.sessionId):undefined,previous=same.find(x=>x.workoutId!==options.sessionId);
  // A plan made after the last session already contains the step up, so it wins over repeating old numbers.
- const planIsNewer=!!options.plannedAt&&(!previous||previous.occurredAt<options.plannedAt)&&(planned.weightKg>0||exercise.loadType==='bodyweight');
+ const planIsNewer=!!options.plannedAt&&(!previous||previous.occurredAt<options.plannedAt)&&(planned.weightKg>0||exercise.loadType==='bodyweight'||previous?.weightKg===0);
  const source=current??(planIsNewer?undefined:previous);
  const maximum=exercise.loadType==='per_dumbbell'?Math.min(equipment.dumbbellMaxKg,equipment.id==='HOME'?12:500):500;
  const candidate=source?.weightKg??planned.weightKg;

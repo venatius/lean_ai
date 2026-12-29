@@ -44,7 +44,7 @@ function RestPanel({planned}:{planned:PlannedExercise}){
 }
 function FocusLogger({exercise,planned,plannedAt,session,position,nextName,onLogged}:{exercise:Exercise;planned:PlannedExercise;plannedAt:string;session:Session;position:string;nextName?:string;onLogged:(working:number)=>void}){
  const a=useApp(),initial=workoutFocusValues(exercise,planned,a.snapshot.sets,a.equipment,{sessionId:session.id,plannedAt});
- const [weight,setWeight]=useState(String(initial.weight)),[amount,setAmount]=useState(String(exercise.tracking==='seconds'?initial.seconds:initial.reps)),[rpe,setRpe]=useState(''),[cues,setCues]=useState(false);
+ const [weight,setWeight]=useState(initial.weight>0||exercise.loadType==='bodyweight'?String(initial.weight):''),[amount,setAmount]=useState(String(exercise.tracking==='seconds'?initial.seconds:initial.reps)),[rpe,setRpe]=useState(''),[cues,setCues]=useState(false);
  const dateEdited=useRef(false);
  const logged=a.snapshot.sets.filter(x=>x.workoutId===session.id&&x.exerciseId===exercise.id).sort((x,y)=>x.occurredAt.localeCompare(y.occurredAt)),working=logged.filter(x=>!x.warmup).length,timed=exercise.tracking==='seconds';
  const previous=initial.previous,lastTime=previous?a.snapshot.sets.filter(x=>x.workoutId===previous.workoutId&&x.exerciseId===exercise.id&&!x.warmup).sort((x,y)=>x.occurredAt.localeCompare(y.occurredAt)):[];
@@ -56,6 +56,8 @@ function FocusLogger({exercise,planned,plannedAt,session,position,nextName,onLog
  {!a.workout.isFeasible(exercise,a.equipment)&&<Notice error>This exercise is unavailable with your current equipment. Review the plan before logging.</Notice>}
  <RestPanel planned={planned}/>
  <AsyncForm className="focus-log-form" label="Log set & start rest" onSubmit={async f=>{
+  // Zero would hide the lift from progress and records, so ask once instead of guessing.
+  if(exercise.loadType!=='bodyweight'&&!(Number(str(f,'weight'))>0))throw Error(exercise.loadType==='per_dumbbell'?'Add the weight you held in each hand, then log it.':'Add the weight you used, including the bar, then log it.');
   if(!str(f,'rpe'))throw Error('Tap how hard that set felt, then log it.');
   const current=(await a.data.list<Session>('workout')).find(x=>x.id===session.id);
   if(!current||current.endedAt)throw Error('This workout is no longer active. Reopen your workout.');
