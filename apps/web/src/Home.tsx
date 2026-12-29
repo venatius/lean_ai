@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Activity, ArrowUpRight, Check, Droplets, Minus, Play, Plus, Scale, Utensils } from 'lucide-react';
-import { ReadinessSchema, WeightEntrySchema } from '@lean/shared';
+import { ReadinessSchema } from '@lean/shared';
 import { avatar } from '@lean/avatar';
 import { nutritionTargets } from './metrics';
 import { NutritionSummary } from './NutritionSummary';
 import { readableTitle, setCount } from './WorkoutInsights';
-import { AsyncForm, Card, Choices, Field, Modal, SectionTitle, num, str } from './ui';
+import { AsyncForm, Card, Choices, Modal, SectionTitle, num } from './ui';
+import { WeightForm } from './WeightForm';
 import { useApp } from './store';
 import { now, progress, today, uid, type Water } from './model';
 import { TodayPlan } from './TodayPlan';
@@ -53,8 +54,7 @@ function QuickLog({navigate}:{navigate:Navigate}){
   <button disabled={busy} onClick={()=>void water()}><Droplets size={20}/><span>Water<small>+250 ml</small></span></button>
   <button onClick={()=>setWeighing(true)}><Scale size={20}/><span>Weight<small>{lastWeight?`${lastWeight.weightKg} kg${days>0?` · ${days}d ago`:''}`:'First one'}</small></span></button>
   <button onClick={()=>navigate('workout','week')}><Activity size={20}/><span>Activity</span></button>
-  {weighing&&<Modal title="Log your weight" onClose={()=>setWeighing(false)}><AsyncForm label="Save weight" onSubmit={async f=>{await a.save('weight',WeightEntrySchema.parse({id:uid(),weightKg:num(f,'weight'),waistCm:str(f,'waist')?num(f,'waist'):undefined,occurredAt:now()}));setWeighing(false);a.notify('Weight saved.')}}>
-   <div className="form-grid"><Field label="Weight · kg"><input name="weight" type="number" inputMode="decimal" min="35" max="250" step="0.1" required autoFocus defaultValue={lastWeight?.weightKg??a.profile.weightKg}/></Field><Field label="Waist · cm (optional)"><input name="waist" type="number" inputMode="decimal" min="40" max="200" step="0.1"/></Field></div><p className="fine-print">Same time of day, a few mornings a week, gives the clearest trend.</p></AsyncForm></Modal>}
+  {weighing&&<Modal title="Log your weight" onClose={()=>setWeighing(false)}><WeightForm onDone={()=>setWeighing(false)}/></Modal>}
  </section>;
 }
 
