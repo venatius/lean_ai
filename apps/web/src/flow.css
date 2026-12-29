@@ -136,3 +136,10 @@ input[type=search]::-webkit-search-cancel-button{filter:invert(1);opacity:.6}
 .app-shell .coach-thread{max-height:none;overflow:visible}
 .app-shell .message span{font-size:12px;letter-spacing:0}
 .app-shell .message p{font-size:16px}
+.limits-title{display:block;margin-bottom:8px;font-size:14px}
+.limits-field .serving-chips button{min-height:44px}
+.app-shell .focus-sets li{padding:0}
+.app-shell .focus-sets button{display:flex;align-items:center;gap:6px;padding:0 12px;color:var(--accent);font-size:14px}
+.past-exercise{margin-bottom:16px}
+.past-exercise h3{margin-bottom:4px}
+dialog .danger-button{margin-top:16px}

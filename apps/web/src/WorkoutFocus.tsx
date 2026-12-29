@@ -1,21 +1,27 @@
 import {useRef,useState} from 'react';
-import {Check,ChevronLeft,ChevronRight,Info,Trophy,X} from 'lucide-react';
+import {Check,ChevronLeft,ChevronRight,Info,Pencil,Trophy} from 'lucide-react';
 import {SetLogSchema,type Exercise,type PlannedExercise,type SetLog,type WorkoutPlan} from '@lean/shared';
 import {useApp} from './store';
 import {AsyncForm,Card,Field,Modal,Notice,num,str} from './ui';
 import {dateFromInput,localDateTime,now,uid} from './model';
 import type {Session} from './model';
+import {SetEditor} from './SetEditor';
 import {ExerciseImage} from './ExerciseImage';
 import {loadLabel,readableTitle,warningText} from './WorkoutInsights';
 import {workoutFocusValues} from './workoutFocusValues';
 import {isGeneratedPlan,nextUnfinished,workingSets,type SessionSummary} from './sessionFlow';
 
+/** Where someone was, so skipping ahead survives leaving the screen. Losing it only means starting at the first unfinished exercise. */
+const positionKey='lean-workout-position';
+function savedPosition(id:string):number|null{try{const [session,at]=(localStorage.getItem(positionKey)??'').split('|');return session===id&&/^\d+$/.test(at)?Number(at):null}catch{return null}}
+function savePosition(id:string,at:number){try{localStorage.setItem(positionKey,`${id}|${at}`)}catch{/* Private browsing can refuse storage. */}}
+
 export function WorkoutFocus({plan,session,onExit,onFinish}:{plan:WorkoutPlan;session:Session;onExit:()=>void;onFinish:()=>void}){
  const a=useApp(),sets=a.snapshot.sets,items=plan.exercises,last=Math.max(0,items.length-1);
- const [index,setIndex]=useState(()=>Math.max(0,nextUnfinished(plan,sets,session.id)));
+ const [index,setIndex]=useState(()=>{const kept=savedPosition(session.id);return kept!==null&&kept<items.length&&workingSets(sets,session.id,items[kept].exerciseId).length<items[kept].sets?kept:Math.max(0,nextUnfinished(plan,sets,session.id))});
  const position=Math.min(index,last),planned=items[position];
  const exercises=[...a.workout.exercises,...a.snapshot.exercises],find=(id?:string)=>exercises.find(e=>e.id===id),exercise=find(planned?.exerciseId);
- const go=(next:number)=>{setIndex(next);window.scrollTo({top:0,behavior:'instant'})};
+ const go=(next:number)=>{setIndex(next);savePosition(session.id,next);window.scrollTo({top:0,behavior:'instant'})};
  /** After the last planned set, move on instead of offering a sixth set of five. */
  function afterSet(working:number){
   if(!planned||working!==planned.sets)return;
@@ -50,15 +56,14 @@ function RestRing({end,planned}:{end:number;planned:PlannedExercise}){
 }
 function FocusLogger({exercise,planned,plannedAt,session,position,nextName,onLogged}:{exercise:Exercise;planned:PlannedExercise;plannedAt?:string;session:Session;position:string;nextName?:string;onLogged:(working:number)=>void}){
  const a=useApp(),initial=workoutFocusValues(exercise,planned,a.snapshot.sets,a.equipment,{sessionId:session.id,plannedAt});
- const [weight,setWeight]=useState(initial.weight>0||exercise.loadType==='bodyweight'?String(initial.weight):''),[amount,setAmount]=useState(String(exercise.tracking==='seconds'?initial.seconds:initial.reps)),[rpe,setRpe]=useState(''),[cues,setCues]=useState(false);
+ const [weight,setWeight]=useState(initial.weight>0||exercise.loadType==='bodyweight'?String(initial.weight):''),[amount,setAmount]=useState(String(exercise.tracking==='seconds'?initial.seconds:initial.reps)),[rpe,setRpe]=useState(''),[cues,setCues]=useState(false),[editing,setEditing]=useState<string|null>(null);
  const dateEdited=useRef(false);
  const logged=a.snapshot.sets.filter(x=>x.workoutId===session.id&&x.exerciseId===exercise.id).sort((x,y)=>x.occurredAt.localeCompare(y.occurredAt)),working=logged.filter(x=>!x.warmup).length,timed=exercise.tracking==='seconds';
  const previous=initial.previous,lastTime=previous?a.snapshot.sets.filter(x=>x.workoutId===previous.workoutId&&x.exerciseId===exercise.id&&!x.warmup).sort((x,y)=>x.occurredAt.localeCompare(y.occurredAt)):[];
  const amountOf=(x:SetLog)=>x.durationSeconds?`${x.durationSeconds}s`:`${x.reps}`,brief=(x:SetLog)=>`${x.weightKg>0?`${x.weightKg} kg × `:''}${amountOf(x)}${x.weightKg>0||x.durationSeconds?'':' reps'}`;
- async function remove(log:SetLog){try{await a.data.remove('set',log.id,a.scope);await a.refresh();a.notify('Set removed.')}catch{a.notify('That set could not be removed. Try again.')}}
- return <><div className="focus-title"><div><p className="focus-count">Exercise {position}</p><h2>{exercise.name}</h2><p>{working<planned.sets?`Set ${working+1} of ${planned.sets}`:`${working} sets done`} · aim for {timed?`${planned.durationSeconds??30} seconds`:`${planned.reps} reps`}{planned.weightKg>0?` at ${loadLabel(planned.weightKg,exercise.loadType)}`:''}</p></div><button className="icon-button" aria-label={`Exercise cues for ${exercise.name}`} onClick={()=>setCues(true)}><Info size={22}/></button></div>
+ return <><div className="focus-title"><div><p className="focus-count">Exercise {position}</p><h2>{exercise.name}</h2><p>{working<planned.sets?`Set ${working+1} of ${planned.sets}`:`${working} sets done`} · aim for {timed?`${planned.durationSeconds??30} seconds`:`${planned.reps} reps`}{planned.weightKg>0&&!logged.some(x=>!x.warmup&&x.weightKg!==planned.weightKg)?` at ${loadLabel(planned.weightKg,exercise.loadType)}`:''}</p></div><button className="icon-button" aria-label={`Exercise cues for ${exercise.name}`} onClick={()=>setCues(true)}><Info size={22}/></button></div>
  {previous?<p className="focus-previous">Last time: {lastTime.length?lastTime.map(brief).join(', '):brief(previous)}</p>:!logged.length&&exercise.loadType!=='bodyweight'&&<p className="focus-previous">First time: pick a weight you could lift about three more times than planned. Lean builds from there.</p>}
- {logged.length>0&&<ul className="focus-sets" aria-label="Sets saved in this session">{logged.map(log=><li key={log.id}><Check size={14} aria-hidden="true"/><span>{brief(log)}{log.warmup?' · warm-up':''}</span><button type="button" aria-label={`Remove set ${brief(log)}`} onClick={()=>void remove(log)}><X size={14}/></button></li>)}</ul>}
+ {logged.length>0&&<ul className="focus-sets" aria-label="Sets saved in this session">{logged.map(log=><li key={log.id}><button type="button" aria-label={`Edit set ${brief(log)}`} onClick={()=>setEditing(log.id)}><Check size={14} aria-hidden="true"/>{brief(log)}{log.warmup?' · warm-up':''}<Pencil size={13} aria-hidden="true"/></button></li>)}</ul>}
  {!a.workout.isFeasible(exercise,a.equipment)&&<Notice error>This exercise is unavailable with your current equipment. Review the plan before logging.</Notice>}
  <RestPanel planned={planned}/>
  <AsyncForm className="focus-log-form" label="Log set & start rest" onSubmit={async f=>{
@@ -74,6 +79,7 @@ function FocusLogger({exercise,planned,plannedAt,session,position,nextName,onLog
   if(!log.warmup)onLogged(working+1);
  }}><div className={`focus-stepper-grid ${exercise.loadType==='bodyweight'?'is-single':''}`}>{exercise.loadType==='bodyweight'?<input type="hidden" name="weight" value="0"/>:<Stepper name="weight" label={`Load · kg${exercise.loadType==='per_dumbbell'?' per hand':''}`} value={weight} setValue={setWeight} min={0} max={initial.maximum} inputStep={0.1} buttonIncrement={exercise.loadType==='per_dumbbell'?a.equipment.dumbbellStepKg:2.5}/>}<Stepper name={timed?'seconds':'reps'} label={timed?'Duration · seconds':'Reps'} value={amount} setValue={setAmount} min={1} max={timed?3600:100} buttonIncrement={timed?5:1}/></div><fieldset className="focus-effort"><legend>Reps you had left</legend><div className="rpe-chips">{[6,7,8,9,10].map(value=><button type="button" key={value} aria-label={`Effort ${value} of 10, ${effortWords[value]}`} aria-pressed={Number(rpe)===value} onClick={()=>setRpe(String(value))}><strong>{value}</strong><small>{effortWords[value]}</small></button>)}</div></fieldset><details className="focus-more" onInvalidCapture={e=>{e.currentTarget.open=true}}><summary>More options</summary><Field label="RPE · precise value"><input name="rpe" type="number" min="1" max="10" step="0.5" value={rpe} onChange={e=>setRpe(e.target.value)}/></Field><Field label="Date & time"><input type="datetime-local" name="date" defaultValue={localDateTime()} onChange={()=>{dateEdited.current=true}} required/></Field><label className="check"><input name="warmup" type="checkbox"/>Warm-up set</label><Field label="Set notes"><textarea name="notes" maxLength={2000}/></Field></details></AsyncForm>
  <p className="focus-next">{nextName?`Next: ${nextName}`:'Last exercise in this plan.'}</p>
+ {editing&&logged.some(x=>x.id===editing)&&<Modal title="Fix this set" onClose={()=>setEditing(null)}><SetEditor log={logged.find(x=>x.id===editing)!} exercise={exercise} onDone={()=>setEditing(null)}/></Modal>}
  {cues&&<Modal title={`${exercise.name} · cues`} onClose={()=>setCues(false)}>{exercise.imageUrl&&<ExerciseImage url={exercise.imageUrl} name={exercise.name}/>}<ol>{exercise.instructions.map((line,i)=><li key={i}>{line}</li>)}</ol><p className="fine-print">{exercise.source}. Reference images may be unavailable offline.</p>{a.workout.isFeasible(exercise,a.equipment)&&<p>{a.workout.suggestProgression(exercise,a.snapshot.sets,a.equipment).note}</p>}{planned.notes&&<Notice>{warningText(planned.notes,a.equipment)}</Notice>}</Modal>}</>;
 }
 
@@ -93,7 +99,7 @@ function groupSets(logs:SetLog[]):[string,number][] {
 export function WorkoutFinishReview({session,logs,exercises,planned,onClose,onConfirm,onDiscard}:{planned?:number;onDiscard?:()=>Promise<void>;session:Session;logs:SetLog[];exercises:Exercise[];onClose:()=>void;onConfirm:()=>Promise<void>}){
  const working=logs.filter(x=>!x.warmup).length;
  if(!logs.length&&onDiscard)return <Modal title="Nothing logged yet" onClose={onClose}><p>This workout has no saved sets. Keep training, or discard it so it does not count as a session.</p><AsyncForm label="Discard this workout" onSubmit={onDiscard}><></></AsyncForm><button className="secondary full" onClick={onClose}>Keep training</button></Modal>;
- return <Modal title="Finish this workout?" onClose={onClose}><p>{logs.length} {logs.length===1?'set saved':'sets saved'} · {working} working · {logs.length-working} warm-up{planned&&working<planned?` · ${planned-working} planned sets left`:''}</p>{logs.length?<ul className="finish-set-review">{[...new Set(logs.map(x=>x.exerciseId))].map(id=><li key={id}><strong>{exercises.find(e=>e.id===id)?.name??'Unavailable exercise'}</strong>{groupSets(logs.filter(x=>x.exerciseId===id)).map(([text,n])=><small key={text}>{n>1?`${n} × `:''}{text}</small>)}</li>)}</ul>:<Notice>No sets have been saved in this workout.</Notice>}<AsyncForm label="Confirm finish workout" onSubmit={onConfirm}><p className="fine-print">Every saved set in {readableTitle(session.name)} is kept.</p></AsyncForm><button className="secondary full" onClick={onClose}>Keep training</button></Modal>;
+ return <Modal title="Finish this workout?" onClose={onClose}><p>{logs.length} {logs.length===1?'set saved':'sets saved'} {logs.length>working?` · ${working} working · ${logs.length-working} warm-up`:''}{planned&&working<planned?` · ${planned-working} planned sets left`:''}</p>{logs.length?<ul className="finish-set-review">{[...new Set(logs.map(x=>x.exerciseId))].map(id=><li key={id}><strong>{exercises.find(e=>e.id===id)?.name??'Unavailable exercise'}</strong>{groupSets(logs.filter(x=>x.exerciseId===id)).map(([text,n])=><small key={text}>{n>1?`${n} × `:''}{text}</small>)}</li>)}</ul>:<Notice>No sets have been saved in this workout.</Notice>}<AsyncForm label="Confirm finish workout" onSubmit={onConfirm}><p className="fine-print">Every saved set in {readableTitle(session.name)} is kept.</p></AsyncForm><button className="secondary full" onClick={onClose}>Keep training</button></Modal>;
 }
 
 /** Untouched logging means now; explicitly edited dates keep their exact local-time meaning. */
