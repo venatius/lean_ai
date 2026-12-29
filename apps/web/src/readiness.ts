@@ -12,3 +12,9 @@ export function readinessPlan(plan:WorkoutPlan,factor:number,day:string,sessionM
  while(estimatedSessionMinutes(candidate)+5>sessionMinutes){const item=[...exercises].reverse().sort((a,b)=>b.sets-a.sets).find(x=>x.sets>1);if(!item)break;item.sets--;}
  return WorkoutPlanSchema.parse({...candidate,readinessAdjustment:{baseSets,appliedSets:Object.fromEntries(exercises.map(x=>[x.id,x.sets])),factor,day}});
 }
+/** A check-in is about one day. Put the original sets back afterwards, keeping any set count edited by hand. */
+export function withoutOldReadiness(plan:WorkoutPlan,day:string):WorkoutPlan{
+ const {readinessAdjustment:past,...rest}=plan;
+ if(!past||past.day===day)return plan;
+ return {...rest,exercises:plan.exercises.map(x=>past.appliedSets[x.id]===x.sets?{...x,sets:past.baseSets[x.id]??x.sets}:x)};
+}

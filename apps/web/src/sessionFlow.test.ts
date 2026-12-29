@@ -1,3 +1,4 @@
+import { readinessPlan, withoutOldReadiness } from './readiness';
 import { expect, it } from 'vitest';
 import { workout } from '@lean/workout';
 import { DEFAULT_SETTINGS, type Profile, type SetLog } from '@lean/shared';
@@ -39,4 +40,11 @@ it('starts from the planned step up, then follows what was lifted this session',
  const options={sessionId:'b',plannedAt:'2026-12-02T10:00:00.000Z'};
  expect(workoutFocusValues(press,planned,[old],gear,options)).toMatchObject({weight:10,reps:9});
  expect(workoutFocusValues(press,planned,[old,live],gear,options)).toMatchObject({weight:12,reps:6,previous:{id:old.id}});
+});
+it('puts the usual sets back the day after a tired check-in, but keeps hand edits',()=>{
+ const full=nextPlan(workout,profile,workout.defaultEquipment[0],base,0),light=readinessPlan(full,.65,'2026-01-01',60);
+ expect(light.exercises[0].sets).toBeLessThan(full.exercises[0].sets);
+ expect(withoutOldReadiness(light,'2026-01-01')).toBe(light);
+ const next=withoutOldReadiness(light,'2026-01-02');expect(next.exercises.map(x=>x.sets)).toEqual(full.exercises.map(x=>x.sets));expect(next.readinessAdjustment).toBeUndefined();
+ const edited={...light,exercises:light.exercises.map((x,i)=>i?x:{...x,sets:1})};expect(withoutOldReadiness(edited,'2026-01-02').exercises[0].sets).toBe(1);
 });
