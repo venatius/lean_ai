@@ -152,12 +152,18 @@ function dailyNeed(t:string,data:CoachData):string|null{
  const n=nutritionTargets(data.workout,data.profile,data.snapshot.settings);
  return `Your daily targets are about ${Math.round(n.kcal)} kcal, ${Math.round(n.protein)} g protein, ${Math.round(n.carbs)} g carbs and ${Math.round(n.fat)} g fat, based on your profile and goal. ${coachAnswer('macros',data)}`;
 }
+/** "Chicken breast for lunch" is chicken breast, and the meal is lunch. */
+export function mealInName(text:string):{name:string;meal?:'Breakfast'|'Lunch'|'Dinner'|'Snack'}{
+ const found=text.match(/ (?:for|at|with) (?:my )?(?:a )?(breakfast|lunch|dinner|supper|snack)(?: today)?$/i),name=(found?text.slice(0,found.index):text).replace(/ (?:today|just now|this morning|this afternoon|this evening|tonight)$/i,'');
+ const word=found?.[1].toLowerCase();
+ return {name,meal:word==='breakfast'?'Breakfast':word==='lunch'?'Lunch':word==='snack'?'Snack':word?'Dinner':undefined};
+}
 /** "Log 3 eggs" becomes a proposal to review, only when the food and the amount are both clear. */
 export function foodCommand(text:string,{snapshot:s}:Pick<CoachData,'snapshot'>):VoiceTool|null{
- const said=tidy(text).replace(/ (?:for|at|with) (?:my )?(?:breakfast|lunch|dinner|(?:a )?snack|supper)(?: today)?$| (?:today|just now|this morning|this afternoon|this evening|tonight)$/,'');
+ const {name:said,meal}=mealInName(tidy(text));
  const typed=said.match(/^(?:please )?(?:log|add|i ate|i had|i just had|i just ate|ate|had) (.+)$/)?.[1];if(!typed||/\b(and|km|minutes?|reps?|sets?|weight|water)\b/.test(typed))return null;
  const quantity=splitQuantity(typed),{products,guess}=lookup(quantity.name,[...typicalFoods,...s.products]),grams=products[0]&&!guess?typedGrams(products[0],quantity):undefined;
- return grams?{type:'log_food',grams,name:quantity.name}:null;
+ return grams?{type:'log_food',grams,name:meal?`${quantity.name} for ${meal.toLowerCase()}`:quantity.name}:null;
 }
 /** What is planned on a named day, instead of always answering for today. */
 function namedDay(t:string,{snapshot:s,profile,plan}:CoachData):string|null{

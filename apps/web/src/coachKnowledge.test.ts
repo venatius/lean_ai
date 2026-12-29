@@ -3,7 +3,7 @@ import { workout } from '@lean/workout';
 import { food } from '@lean/food';
 import type { Profile } from '@lean/shared';
 import { emptySnapshot } from './model';
-import { foodCommand, localReply } from './coachKnowledge';
+import { foodCommand, localReply, mealInName } from './coachKnowledge';
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:178,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-01-01T00:00:00.000Z'};
 const ask=(text:string)=>localReply(text,{snapshot:structuredClone(emptySnapshot),profile,workout,food});
 it('puts safety ahead of any training answer',()=>{
@@ -61,6 +61,7 @@ it('gives gaining and losing the right way round, and covers beginner basics',()
  expect(ask('when should I change my shoes')??'').not.toContain('months');expect(ask('how many sets did I do today?')).toContain('No training is logged');
 });
 it('logs food said the natural way, with the meal or time on the end',()=>{
- for(const text of ['I had 200g chicken breast for lunch','I ate 200 g chicken breast for my dinner','log 200 g chicken breast today'])expect(foodCommand(text,{snapshot:structuredClone(emptySnapshot)}),text).toMatchObject({type:'log_food',grams:200,name:'chicken breast'});
+ for(const text of ['I had 200g chicken breast for lunch','I ate 200 g chicken breast for my dinner','log 200 g chicken breast today']){const tool=foodCommand(text,{snapshot:structuredClone(emptySnapshot)});expect(tool,text).toMatchObject({type:'log_food',grams:200});expect(mealInName((tool as {name:string}).name).name).toBe('chicken breast')}
+ expect(mealInName('rice for lunch')).toEqual({name:'rice',meal:'Lunch'});expect(mealInName('oats').meal).toBeUndefined();
  expect(foodCommand('I had 200g chicken breast yesterday',{snapshot:structuredClone(emptySnapshot)})).toBeNull();
 });
