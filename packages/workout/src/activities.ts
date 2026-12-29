@@ -24,6 +24,13 @@ export function activityCalories(type:ActivityType,minutes:number,weightKg:numbe
  return Math.max(0,Math.round((activityInfo[type].met[effortBand(effort)]-1)*weightKg*minutes/60));
 }
 
+/** Faster than anyone moves for a whole session, so it must be a typing slip. */
+const topSpeed:Partial<Record<ActivityType,number>>={run:23,walk:9,cycle:55,swim:7,paddleboard:12,hike:9,row:20};
+export function activityProblem(type:ActivityType,minutes:number,distanceKm?:number):string|null {
+ const top=topSpeed[type];if(!distanceKm||!top||distanceKm/(minutes/60)<=top)return null;
+ return `${distanceKm} km in ${minutes} ${minutes===1?'minute':'minutes'} is too fast to be right. Check the distance and time.`;
+}
+
 const DAY=86400000;
 export type ActivityTarget={minutes?:number;distanceKm?:number;note:string};
 /**
@@ -32,7 +39,7 @@ export type ActivityTarget={minutes?:number;distanceKm?:number;note:string};
  * tracked with running injuries in a 5,200-runner cohort (BJSM 2025).
  */
 export function nextActivity(type:ActivityType,logs:ActivityLog[],at=new Date()):ActivityTarget {
- const own=logs.filter(x=>x.type===type&&Date.parse(x.occurredAt)<=at.getTime()).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
+ const own=logs.filter(x=>x.type===type&&!activityProblem(type,x.minutes,x.distanceKm)&&Date.parse(x.occurredAt)<=at.getTime()).sort((a,b)=>b.occurredAt.localeCompare(a.occurredAt));
  const info=activityInfo[type];
  if(!own.length) return {minutes:info.starter,note:type==='run'?'Start easy: alternate running and walking. You should be able to talk.':'Start easy and stop while it still feels good.'};
  const last=own[0],useDistance=info.distance&&last.distanceKm!==undefined;

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Check, SlidersHorizontal } from 'lucide-react';
-import { activityCalories, activityInfo, nextActivity, reviewTraining, type PlanSuggestion } from '@lean/workout';
+import { activityCalories, activityInfo, activityProblem, nextActivity, reviewTraining, type PlanSuggestion } from '@lean/workout';
 import { ACTIVITY_TYPES, TrainingPreferencesSchema, type ActivityType, type TrainingPreferences } from '@lean/shared';
 import { useApp } from './store';
 import { AsyncForm, Card, Field, Modal, Notice, SectionTitle, num, str } from './ui';
-import { dateFromInput, dayKey, localDateTime, now, uid } from './model';
+import { dateFromInput, dayKey, localDateTime, now, uid, type Cardio } from './model';
 import { activityLogs, activityType, amountLabel, planTuning, shiftDay, trainingPreferences, weekProgress, weekView } from './planTools';
 
 const focusLabels:Record<TrainingPreferences['focus'],string>={balanced:'Balanced',lean_athletic:'Lean and athletic',v_taper:'Wider back and shoulders',lower_body:'Legs and glutes'};
@@ -23,17 +23,22 @@ export function WeekPlan({openStrength,openMobility}:{openStrength:()=>void;open
  {log&&<Modal title={activityInfo[log].label} onClose={()=>setLog(null)}><ActivityForm type={log} onDone={()=>setLog(null)}/></Modal>}
  </div>;
 }
-export function ActivityForm({type,onDone,minutes,distanceKm}:{type:ActivityType;onDone:()=>void;minutes?:number;distanceKm?:number}){
- const a=useApp(),target=nextActivity(type,activityLogs(a.snapshot.cardio)),info=activityInfo[type];
- return <><Notice><strong>Next step: {amountLabel(target)}.</strong> {target.note}</Notice><AsyncForm label="Save activity" onSubmit={async f=>{
-  const row={id:uid(),name:type==='other'&&str(f,'name')?str(f,'name'):info.label,type,minutes:num(f,'minutes'),distanceKm:info.distance&&str(f,'distance')?num(f,'distance'):undefined,effort:num(f,'effort'),occurredAt:dateFromInput(str(f,'date'))};
-  await a.save('cardio',row);a.notify(`${row.name} saved. About ${activityCalories(type,row.minutes,a.profile.weightKg,row.effort)} kcal above resting.`);onDone()}}>
-  {type==='other'&&<Field label="Activity name"><input name="name" maxLength={120} required/></Field>}
-  <div className="form-grid"><Field label="Minutes"><input name="minutes" type="number" min="1" max="1440" step="any" defaultValue={minutes??target.minutes} required/></Field>{info.distance&&<Field label="Distance · km (optional)"><input name="distance" type="number" min="0.1" max="500" step="any" defaultValue={distanceKm}/></Field>}</div>
-  <Field label="How hard was it?"><select name="effort" defaultValue="5"><option value="3">Easy, could chat</option><option value="5">Moderate, short sentences</option><option value="7">Hard, a few words</option><option value="9">Very hard, near my limit</option></select></Field>
-  <Field label="Date & time"><input name="date" type="datetime-local" defaultValue={localDateTime()} required/></Field>
+export function ActivityForm({type,onDone,minutes,distanceKm,entry}:{type:ActivityType;onDone:()=>void;minutes?:number;distanceKm?:number;entry?:Cardio}){
+ const a=useApp(),effort=entry?.effort??5,target=nextActivity(type,activityLogs(a.snapshot.cardio)),info=activityInfo[type];
+ return <>{!entry&&<Notice><strong>Next step: {amountLabel(target)}.</strong> {target.note}</Notice>}<AsyncForm label={entry?'Save changes':'Save activity'} onSubmit={async f=>{
+  const row={...entry,id:entry?.id??uid(),name:type==='other'&&str(f,'name')?str(f,'name'):info.label,type,minutes:num(f,'minutes'),distanceKm:info.distance&&str(f,'distance')?num(f,'distance'):undefined,effort:num(f,'effort'),occurredAt:dateFromInput(str(f,'date'))};
+  const problem=activityProblem(type,row.minutes,row.distanceKm);if(problem)throw Error(problem);
+  await a.save('cardio',row);a.notify(entry?'Activity updated.':`${row.name} saved. About ${activityCalories(type,row.minutes,a.profile.weightKg,row.effort)} kcal above resting.`);onDone()}}>
+  {type==='other'&&<Field label="Activity name"><input name="name" maxLength={120} required defaultValue={entry?.name}/></Field>}
+  <div className="form-grid"><Field label="Minutes"><input name="minutes" type="number" min="1" max="1440" step="any" defaultValue={entry?.minutes??minutes??target.minutes} required/></Field>{info.distance&&<Field label="Distance · km (optional)"><input name="distance" type="number" min="0.1" max="500" step="any" defaultValue={entry?.distanceKm??distanceKm}/></Field>}</div>
+  <Field label="How hard was it?"><select name="effort" defaultValue={effort<=4?3:effort<=6?5:effort<=8?7:9}><option value="3">Easy, could chat</option><option value="5">Moderate, short sentences</option><option value="7">Hard, a few words</option><option value="9">Very hard, near my limit</option></select></Field>
+  <Field label="Date & time"><input name="date" type="datetime-local" defaultValue={localDateTime(entry?.occurredAt)} required/></Field>
   <p className="fine-print">Calories are an estimate and are not added to your food target, because your activity level already counts regular exercise.</p>
- </AsyncForm></>;
+ </AsyncForm>{entry&&<DeleteActivity id={entry.id} onDone={onDone}/>}</>;
+}
+function DeleteActivity({id,onDone}:{id:string;onDone:()=>void}){
+ const a=useApp();
+ return <button className="danger-button full" onClick={async()=>{try{await a.data.remove('cardio',id,a.scope);await a.refresh();a.notify('Removed.');onDone()}catch{a.notify('That could not be removed. Try again.')}}}>Remove this entry</button>;
 }
 function TuneForm({onDone}:{onDone:()=>void}){
  const a=useApp(),s=a.snapshot,p=trainingPreferences(s.settings),[error,setError]=useState('');
@@ -62,7 +67,7 @@ function PlanReview(){
  return <Card><SectionTitle title="What your logs suggest"/>{error&&<Notice error>{error}</Notice>}{tuning.easy&&<p className="muted">Easier week active until {new Date(`${s.settings.trainingPreferences!.easyUntil}T12:00`).toLocaleDateString()}.</p>}{suggestions.length?suggestions.map(x=><div className="suggestion" key={x.id}><h3>{x.title}</h3><p>{x.reason}</p>{x.change.type!=='none'&&<button className="secondary" disabled={busy} onClick={()=>void approve(x)}>Approve</button>}</div>):<p className="muted">{s.sets.length<12?'Log a few workouts and check-ins. Lean looks for plateaus, fatigue and missed sessions, then suggests a change here.':'No changes needed. Keep adding reps, then weight, as each workout suggests.'}</p>}</Card>;
 }
 function ActivityHistory(){
- const a=useApp(),rows=[...a.snapshot.cardio].sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt)).slice(0,8);
- return <Card><SectionTitle title="Recent movement"/>{rows.length?rows.map(x=>{const type=activityType(x);return <div className="history-row" key={x.id}><strong>{x.name}</strong><span>{new Date(x.occurredAt).toLocaleDateString()} · {Math.round(x.minutes)} min{x.distanceKm?` · ${x.distanceKm} km`:''}{type!=='mobility'?` · about ${activityCalories(type,x.minutes,a.profile.weightKg,x.effort)} kcal`:''}</span></div>}):<p className="muted">Runs, swims, matches and stretching sessions appear here.</p>}</Card>;
+ const a=useApp(),rows=[...a.snapshot.cardio].sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt)),[all,setAll]=useState(false),[editing,setEditing]=useState<string|null>(null),entry=rows.find(x=>x.id===editing),kind=entry&&activityType(entry);
+ return <Card><SectionTitle title="Recent movement"/>{rows.length?rows.slice(0,all?undefined:6).map(x=>{const type=activityType(x);return <button className="list-button" key={x.id} onClick={()=>setEditing(x.id)}><span>{x.name}<small>{new Date(x.occurredAt).toLocaleDateString()} · {Math.round(x.minutes)} min{x.distanceKm?` · ${x.distanceKm} km`:''}{type!=='mobility'?` · about ${activityCalories(type,x.minutes,a.profile.weightKg,x.effort)} kcal`:''}</small></span><small>Edit</small></button>}):<p className="muted">Runs, swims, matches and stretching sessions appear here.</p>}{rows.length>6&&<button className="secondary full" aria-expanded={all} onClick={()=>setAll(!all)}>{all?'Show fewer':'Show all'}</button>}{entry&&kind&&<Modal title={entry.name} onClose={()=>setEditing(null)}>{kind==='mobility'?<><p className="muted">{Math.round(entry.minutes)} minutes of mobility on {new Date(entry.occurredAt).toLocaleDateString()}.</p><DeleteActivity id={entry.id} onDone={()=>setEditing(null)}/></>:<ActivityForm type={kind} entry={entry} onDone={()=>setEditing(null)}/>}</Modal>}</Card>;
 }
 export const newMobilityLog=(name:string,routineId:string,seconds:number)=>({id:uid(),name,type:'mobility' as const,routineId,minutes:Math.max(1,Math.round(seconds/60)),effort:2,occurredAt:now()});

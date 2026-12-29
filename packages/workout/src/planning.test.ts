@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { activityCalories, buildWeek, DEFAULT_PREFERENCES, defaultEquipment, estimatedWeeklySets, exercises, generatePlan, isFeasible, MAX_SETS_PER_EXERCISE, mobilityRoutines, mobilitySession, nextActivity, reviewTraining, type ActivityLog } from './index';
+import { activityCalories, activityProblem, buildWeek, DEFAULT_PREFERENCES, defaultEquipment, estimatedWeeklySets, exercises, generatePlan, isFeasible, MAX_SETS_PER_EXERCISE, mobilityRoutines, mobilitySession, nextActivity, reviewTraining, type ActivityLog } from './index';
 import { ACTIVITY_TYPES, type Profile, type SetLog, type TrainingPreferences } from '@lean/shared';
 const at=new Date('2026-12-21T12:00:00.000Z'),ago=(days:number)=>new Date(at.getTime()-days*86400000).toISOString();
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:175,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:ago(60)};
@@ -69,4 +69,8 @@ it('fits mobility in the chosen time and lengthens holds with practice',()=>{
  for(const routine of mobilityRoutines)for(const minutes of [5,10,20,30]){const session=mobilitySession(routine.id,minutes);expect(session.steps.length).toBeGreaterThanOrEqual(3);expect(session.totalSeconds).toBeLessThanOrEqual(minutes*60+1);}
  expect(mobilitySession('posture',20,12).holdSeconds).toBe(60);expect(mobilitySession('posture',20,0).holdSeconds).toBe(30);
  expect(activityCalories('run',30,70,5)).toBe(298);
+});
+it('refuses an impossible distance and never trains towards one already saved',()=>{
+ expect(activityProblem('run',1,400)).toContain('too fast');expect(activityProblem('run',30,6)).toBeNull();expect(activityProblem('padel',60)).toBeNull();
+ expect(nextActivity('run',[{type:'run',minutes:1,distanceKm:400,effort:5,occurredAt:ago(1)}],at).distanceKm).toBeUndefined();
 });
