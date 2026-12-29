@@ -18,14 +18,36 @@ export function totals(entries:FoodEntry[]):Nutrients {
  const total:Nutrients={kcal:0,protein:0,carbs:0,fat:0,fiber:0,sugar:0,sodiumMg:0};
  for(const entry of entries){const e=FoodEntrySchema.parse(entry);for(const key of keys)total[key]+=e.nutrients[key];}return NutrientsSchema.parse(total);
 }
+const otherNames:Record<string,string[]>={coke:['cola'],pepsi:['cola'],soda:['cola'],chapati:['roti'],curd:['yogurt'],dahi:['yogurt'],yoghurt:['yogurt'],porridge:['oats'],oatmeal:['oats'],shrimp:['prawns'],mutton:['lamb'],mince:['mince'],chips:['crisps','fries'],crisps:['crisps'],daal:['dal'],dhal:['dal'],toast:['bread'],omelet:['omelette'],cookie:['biscuits'],cookies:['biscuits'],espresso:['coffee'],americano:['coffee'],capsicum:['peppers'],maggi:['noodles'],aubergine:['aubergine'],veg:['vegetables'],veggies:['vegetables']};
+/** The word as typed, its singular, and other everyday names for it. */
+function wordForms(word:string):string[]{
+ const single=word.length>3&&/[^s]s$/.test(word)?word.replace(/ies$/,'y').replace(/(tomato|potato|mango)es$/,'$1').replace(/s$/,''):word;
+ return [...new Set([word,single,...(otherNames[word]??otherNames[single]??[])])];
+}
+/** True when a food word starts with the typed word after fixing one wrong, missing, extra or swapped letter. */
+function oneSlip(typed:string,word:string):boolean{
+ for(const size of [typed.length-1,typed.length,typed.length+1]){
+  const target=word.slice(0,size);if(target.length!==size||target[0]!==typed[0])continue;
+  let i=0;while(i<typed.length&&i<target.length&&typed[i]===target[i])i++;
+  const a=typed.slice(i),b=target.slice(i);
+  if(a.slice(1)===b.slice(1)||a.slice(1)===b||a===b.slice(1)||a.length>1&&a[0]===b[1]&&a[1]===b[0]&&a.slice(2)===b.slice(2))return true;
+ }
+ return false;
+}
 export function search(query:string,cached:FoodProduct[]=[]):FoodProduct[] {
  const q=clean(query);if(!q || q.length>200)return [];
  const foods=new Map(starterFoods.map(p=>[p.id,copy(p)]));
  for(const p of cached){const valid=FoodProductSchema.safeParse(p);if(valid.success)foods.set(p.id,copy(valid.data));}
  const tokens=q.split(' ');
  // "egg" should offer eggs before egg noodles, and foods named first before foods that only mention it.
- const rank=(p:FoodProduct)=>clean(p.name)===q||clean(p.name.split(',')[0])===q?0:clean(p.name).startsWith(q)?1:2;
- return [...foods.values()].filter(p=>tokens.every(t=>clean(p.name).split(' ').some(w=>w.startsWith(t))) || p.barcode===query).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+ const forms=q.includes(' ')?[q]:wordForms(q);
+ const rank=(p:FoodProduct)=>Math.min(...forms.map(f=>clean(p.name)===f||clean(p.name.split(',')[0])===f?0:clean(p.name).startsWith(f)?1:2));
+ const groups=tokens.map(wordForms),all=[...foods.values()],words=new Map(all.map(p=>[p.id,clean(p.name).split(' ')]));
+ const matching=(test:(word:string,form:string)=>boolean)=>all.filter(p=>groups.every(forms=>forms.some(form=>words.get(p.id)!.some(w=>test(w,form))))||p.barcode===query);
+ let found=matching((w,form)=>w.startsWith(form));
+ // Only guess at a typo when nothing matches as typed.
+ if(!found.length)found=matching((w,form)=>form.length>=4&&oneSlip(form,w));
+ return found.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
 }
 const aliases:Record<string,string>={apple:'usda:171688',apples:'usda:171688',banana:'usda:173944',bananas:'usda:173944',avocado:'usda:171705','raw spinach':'usda:168462',spinach:'usda:168462','hard boiled egg':'usda:173424','hard boiled eggs':'usda:173424',mango:'usda:169910','olive oil':'usda:171413','raw chicken breast':'usda:171077'};
 export function matchVision(result:VisionResult,products:FoodProduct[],corrections:Record<string,number>={}):ReturnType<FoodAPI['matchVision']> {

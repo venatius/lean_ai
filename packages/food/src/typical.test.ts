@@ -22,3 +22,7 @@ it('finds everyday foods offline and counts fruit',()=>{
  for(const [q,id] of [['rice','typical:rice'],['roti','typical:roti'],['chicken shaw','typical:shawarma']])expect(food.search(q,typicalFoods).some(x=>x.id===id),q).toBe(true);
  expect(food.portion(typicalFoods.find(x=>x.id==='typical:orange')!,160,'Snack').fruitVegServings).toBe(2);
 });
+it('finds foods by plural, everyday name and small typos',()=>{
+ for(const [query,name] of [['eggs',/^Egg/],['coffee',/coffee/],['chai',/^Chai/],['coke',/^Cola/],['paratha',/^Paratha/],['protein shake',/^Protein shake/],['chiken',/^Chicken/],['bananna',/^Banana/],['tomatoes',/^Tomato/],['chapati',/^Roti/]] as [string,RegExp][])expect(food.search(query,typicalFoods)[0]?.name,query).toMatch(name);
+ expect(food.search('zzzz',typicalFoods)).toEqual([]);
+});
