@@ -2,7 +2,7 @@ import { readinessPlan, withoutOldReadiness } from './readiness';
 import { expect, it } from 'vitest';
 import { workout } from '@lean/workout';
 import { DEFAULT_SETTINGS, type Profile, type SetLog } from '@lean/shared';
-import { isGeneratedPlan, nextPlan, nextUnfinished, sessionSummary } from './sessionFlow';
+import { isGeneratedPlan, nextPlan, nextUnfinished, sessionsDone, sessionSummary } from './sessionFlow';
 import { workoutFocusValues } from './workoutFocusValues';
 const profile:Profile={id:'profile',name:'Synthetic',age:30,sex:'male',heightCm:175,weightKg:75,activityFactor:1.55,goal:'bulk',targetRateKgPerWeek:.25,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-10-18T10:00:00Z'};
 const gear=workout.defaultEquipment[0],base={settings:structuredClone(DEFAULT_SETTINGS),sets:[] as SetLog[],readiness:[]};
@@ -47,4 +47,13 @@ it('puts the usual sets back the day after a tired check-in, but keeps hand edit
  expect(withoutOldReadiness(light,'2026-01-01')).toBe(light);
  const next=withoutOldReadiness(light,'2026-01-02');expect(next.exercises.map(x=>x.sets)).toEqual(full.exercises.map(x=>x.sets));expect(next.readinessAdjustment).toBeUndefined();
  const edited={...light,exercises:light.exercises.map((x,i)=>i?x:{...x,sets:1})};expect(withoutOldReadiness(edited,'2026-01-02').exercises[0].sets).toBe(1);
+});
+it('keeps the rotation after an old workout is deleted',()=>{
+ const done=(day:number,week=1)=>({id:`${week}-${day}`,name:'x',planId:`plan-HOME-${week}-${day}`,startedAt:`2026-12-0${(week-1)*4+day+1}T10:00:00.000Z`,endedAt:`2026-12-0${(week-1)*4+day+1}T11:00:00.000Z`});
+ expect(sessionsDone([],4)).toBe(0);expect(sessionsDone([done(0),done(1),done(2)],4)).toBe(3);expect(sessionsDone([done(1),done(2)],4)).toBe(3);expect(sessionsDone([done(3),done(0,2)],4)).toBe(5);
+ expect(sessionsDone([done(0),{...done(1),planId:'template'}],4)).toBe(2);
+});
+it('rebuilds a tired day with sets that come back tomorrow',()=>{
+ const tired={id:'r',sleepHours:3,soreness:5,energy:1,occurredAt:new Date().toISOString()},full=nextPlan(workout,profile,gear,base,0),light=nextPlan(workout,profile,gear,{...base,readiness:[tired]},0);
+ expect(light.exercises[0].sets).toBeLessThan(full.exercises[0].sets);expect(withoutOldReadiness(light,'2099-01-01').exercises.map(x=>x.sets)).toEqual(full.exercises.map(x=>x.sets));
 });

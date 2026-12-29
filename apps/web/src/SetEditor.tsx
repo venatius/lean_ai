@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { SetLogSchema, type Exercise, type SetLog } from '@lean/shared';
 import { useApp } from './store';
 import { AsyncForm, Field, Modal, num } from './ui';
-import { isGeneratedPlan, nextPlan } from './sessionFlow';
+import { isGeneratedPlan, nextPlan, sessionsDone } from './sessionFlow';
 import { readableTitle } from './WorkoutInsights';
 
 export const setText=(x:SetLog)=>`${x.weightKg>0?`${x.weightKg} kg × `:''}${x.durationSeconds?`${x.durationSeconds} s`:`${x.reps} reps`} · RPE ${x.rpe}${x.warmup?' · warm-up':''}`;
@@ -28,7 +28,7 @@ export function PastWorkout({id,exercises,onClose}:{id:string;exercises:Exercise
   if(busy||!window.confirm(`Delete this workout and its ${logs.length} ${logs.length===1?'set':'sets'}? It stops counting toward your progress.`))return;
   setBusy(true);
   // Sets first, so a failure half way never leaves sets without their workout.
-  try{for(const x of logs)await a.data.remove('set',x.id,a.scope);await a.data.remove('workout',id,a.scope);if(!session!.endedAt)a.timer.stop();if(rewind)await a.save('plan',nextPlan(a.workout,a.profile,a.equipment,{...a.snapshot,sets:a.snapshot.sets.filter(x=>x.workoutId!==id)},finished.length-1));await a.refresh();a.notify('Workout deleted.');onClose()}catch{await a.refresh();a.notify('The workout could not be fully deleted. Try again.')}finally{setBusy(false)}
+  try{for(const x of logs)await a.data.remove('set',x.id,a.scope);await a.data.remove('workout',id,a.scope);if(!session!.endedAt)a.timer.stop();if(rewind)await a.save('plan',nextPlan(a.workout,a.profile,a.equipment,{...a.snapshot,sets:a.snapshot.sets.filter(x=>x.workoutId!==id)},sessionsDone(finished.filter(x=>x.id!==id),a.profile.daysPerWeek)));await a.refresh();a.notify('Workout deleted.');onClose()}catch{await a.refresh();a.notify('The workout could not be fully deleted. Try again.')}finally{setBusy(false)}
  }
  if(log)return <Modal key={log.id} title={find(log.exerciseId)?.name??'Edit set'} onClose={()=>setEditing(null)}><SetEditor log={log} exercise={find(log.exerciseId)} onDone={()=>setEditing(null)}/></Modal>;
  return <Modal key="workout" title={readableTitle(session.name)} onClose={onClose}><p className="muted">{new Date(session.startedAt).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}. Tap a set to fix it.</p>

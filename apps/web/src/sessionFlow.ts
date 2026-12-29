@@ -1,6 +1,7 @@
 import type { EquipmentProfile, Exercise, Profile, SetLog, WorkoutAPI, WorkoutPlan } from '@lean/shared';
 import { dayKey, now, today, uid, type Session, type Snapshot } from './model';
 import { planTuning } from './planTools';
+import { readinessPlan } from './readiness';
 
 type Saver={save:(kind:'workout',value:Session)=>Promise<void>};
 export async function startSession(a:Saver,plan:WorkoutPlan):Promise<Session> {
@@ -11,8 +12,18 @@ export async function startSession(a:Saver,plan:WorkoutPlan):Promise<Session> {
 /** The next session in the split. Only today's check-in counts: an old one says nothing about today. */
 export function nextPlan(workout:WorkoutAPI,profile:Profile,equipment:EquipmentProfile,s:Pick<Snapshot,'settings'|'sets'|'readiness'>,finished:number):WorkoutPlan {
  const readiness=[...s.readiness].filter(x=>today(x.occurredAt)).sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt))[0];
- return workout.generatePlan(profile,equipment,{...planTuning(s.settings),history:s.sets,readiness,dayIndex:finished%profile.daysPerWeek,week:1+Math.floor(finished/profile.daysPerWeek)});
+ const plan=workout.generatePlan(profile,equipment,{...planTuning(s.settings),history:s.sets,dayIndex:finished%profile.daysPerWeek,week:1+Math.floor(finished/profile.daysPerWeek)}),factor=readiness?workout.readinessFactor(readiness):1;
+ // Marked as today's, so the usual sets come back tomorrow.
+ return factor<1?readinessPlan(plan,factor,dayKey(),profile.sessionMinutes):plan;
 }
+/** How far through the split someone is: one past the last planned session they finished, so deleting an old workout never repeats a day. */
+export function sessionsDone(sessions:Session[],daysPerWeek:number):number {
+ const finished=sessions.filter(x=>x.endedAt).sort((x,y)=>y.startedAt.localeCompare(x.startedAt)),at=finished.findIndex(x=>planPlace.test(x.planId??''));
+ if(at<0)return finished.length;
+ const [,week,day]=finished[at].planId!.match(planPlace)!;
+ return Number(day)<daysPerWeek?(Number(week)-1)*daysPerWeek+Number(day)+1+at:finished.length;
+}
+const planPlace=/^plan-(?:HOME|GYM)-(\d+)-(\d+)$/;
 /** Plans people built or loaded themselves stay put; only generated ones roll forward or carry a fresh step up in load. */
 export const isGeneratedPlan=(plan:WorkoutPlan)=>/^plan-(HOME|GYM)-\d+-\d+$/.test(plan.id);
 export type Best={exerciseId:string;name:string;text:string};
