@@ -33,3 +33,14 @@ it('uses the rest time chosen in Settings',()=>{
  const rest=(restSeconds?:number)=>Math.min(...generatePlan(profile,defaultEquipment[0],{restSeconds}).exercises.map(x=>x.restSeconds));
  expect(rest()).toBe(90);expect(rest(60)).toBe(60);
 });
+it('names the part it did not understand, and ignores good news',()=>{
+ expect(limitNote('asthma, no squats')).toMatch(/squat.*could not match “asthma”/s);
+ expect(planned('neck pain, no squats').some(e=>e.pattern==='vertical_push'||e.pattern==='squat')).toBe(false);
+ for(const text of ['My shoulder is fine','I love squats','I have a pull-up bar']){expect(exercises.some(e=>isExcluded(e,text)),text).toBe(false);expect(limitNote(text),text).toBeNull()}
+ for(const text of ['herniated disk','no bench','sore quads','hamstring strain','my shoulder is not good'])expect(exercises.some(e=>isExcluded(e,text)),text).toBe(true);
+});
+it('fills a 90 minute session and leads a push day with its main lifts',()=>{
+ const day=(sessionMinutes:number)=>generatePlan({...profile,daysPerWeek:5,sessionMinutes},defaultEquipment[0],{dayIndex:0}).exercises,sets=(rows:{sets:number}[])=>rows.reduce((n,x)=>n+x.sets,0);
+ expect(sets(day(90))).toBeGreaterThan(sets(day(60)));expect(day(60)[0].sets).toBeGreaterThanOrEqual(Math.max(...day(60).map(x=>x.sets)));
+ expect(generatePlan({...profile,daysPerWeek:1},defaultEquipment[0],{restSeconds:600}).exercises.length).toBeGreaterThan(2);
+});

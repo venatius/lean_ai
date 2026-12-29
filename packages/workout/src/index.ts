@@ -9,8 +9,8 @@ export * from './mobility';
 export * from './review';
 export { isExcluded, limitNote } from './limits';
 type Tuning={focus?:TrainingPreferences['focus'];avoid?:string[];restSeconds?:number};
-/** Big leg lifts get 30 seconds more than everything else. */
-const restFor=(pattern:Pattern,tuning:Tuning)=>clamp(Math.round(tuning.restSeconds??90),10,600)+(pattern==='squat'||pattern==='hinge'?30:0);
+/** Big leg lifts get 30 seconds more. Three minutes is the most a plan uses, or rest would crowd out the training. */
+const restFor=(pattern:Pattern,tuning:Tuning)=>clamp(Math.round(tuning.restSeconds??90),10,180)+(pattern==='squat'||pattern==='hinge'?30:0);
 
 const clamp = (value:number, low:number, high:number) => Math.max(low,Math.min(high,value));
 const rounded = (value:number, step:number) => Math.round(value/step)*step;
@@ -201,7 +201,7 @@ function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[],t
   }
   for(const accessory of pool.filter(ex=>ex.primaryMuscles.length===1&&ex.secondaryMuscles.length===0)) if(!selected.includes(accessory))selected.push(accessory);
   // Limits or little equipment can empty a day. Fill it with other lifts for the same muscles, then core work.
-  for(const extra of [...pool,...available.filter(ex=>ex.pattern==='core')].filter(ex=>ex.pattern!=='cardio').sort((a,b)=>Number(b.pattern!=='core')-Number(a.pattern!=='core')||score(b,gear,history,exercises.indexOf(b))-score(a,gear,history,exercises.indexOf(a))))if(selected.length<5&&!selected.includes(extra))selected.push(extra);
+  for(const extra of [...pool,...available.filter(ex=>ex.pattern==='core')].filter(ex=>ex.pattern!=='cardio').sort((a,b)=>Number(b.pattern!=='core')-Number(a.pattern!=='core')||score(b,gear,history,exercises.indexOf(b))-score(a,gear,history,exercises.indexOf(a))))if(selected.length<(profile.sessionMinutes>=75?7:5)&&!selected.includes(extra))selected.push(extra);
   // Fit a useful number of movements before allocating sets. Main split patterns
   // retain priority; rotate accessories toward muscles not yet covered this week.
   const maxMovements=Math.max(1,Math.floor((profile.sessionMinutes-5)/Math.max(5,7*(restFor('core',tuning)+45)/135)));
@@ -238,6 +238,15 @@ function allocateSchedule(schedule:Exercise[][],sessionMinutes:number,focus:Musc
   }).sort((a,b)=>b.gain-a.gain)[0];
   if(!candidate||candidate.gain<=0)break;
   allocation.set(candidate.item.id,(allocation.get(candidate.item.id)??1)+1);
+ }
+ // With time left, build the main lifts first, then the rest, while no muscle passes 20 sets a week.
+ const compound=(item:Exercise)=>setCeiling(item,[])===4;
+ for(let i=0;i<200;i++){
+  const current=totals(),sets=(item:Exercise)=>allocation.get(item.id)??1;
+  const next=unique.filter(item=>sets(item)<setCeiling(item,focus)&&fits(item)&&MUSCLES.every(m=>current[m]+(item.primaryMuscles.includes(m)?1:item.secondaryMuscles.includes(m)?.5:0)*entries.filter(e=>e.id===item.id).length<=20||!item.primaryMuscles.includes(m)&&!item.secondaryMuscles.includes(m)))
+   .sort((a,b)=>Number(compound(b))-Number(compound(a))||sets(a)-sets(b)||unique.indexOf(a)-unique.indexOf(b))[0];
+  if(!next)break;
+  allocation.set(next.id,sets(next)+1);
  }
  setAllocationCache.set(schedule,allocation);
 }
