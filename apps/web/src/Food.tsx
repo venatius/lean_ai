@@ -5,7 +5,7 @@ import { FoodEntrySchema, FoodProductSchema, type FoodEntry, type FoodProduct } 
 import { nutritionTargets } from './metrics';
 import { useApp } from './store';
 import { AsyncForm, Card, Field, Modal, Notice, SectionTitle, num, str } from './ui';
-import { dateFromInput, dayKey, localDateTime, now, rounded, today, uid } from './model';
+import { dateFromInput, dayKey, localDateTime, mealForHour, now, rounded, today, uid } from './model';
 import { PhotoReview } from './PhotoReview';
 import { BarcodeCapture } from './BarcodeCapture';
 import { NutritionSummary } from './NutritionSummary';
@@ -16,7 +16,6 @@ type MealName=FoodEntry['meal'];
 const meals:MealName[]=['Breakfast','Lunch','Dinner','Snack'];
 const nutrients=['kcal','protein','carbs','fat','fiber','sugar','sodiumMg'] as const;
 const nutrientLabel:Record<(typeof nutrients)[number],string>={kcal:'Energy · kcal',protein:'Protein · g',carbs:'Carbs · g',fat:'Fat · g',fiber:'Fiber · g',sugar:'Sugar · g',sodiumMg:'Sodium · mg'};
-export const mealForHour=(hour=new Date().getHours()):MealName=>hour>=4&&hour<11?'Breakfast':hour>=11&&hour<16?'Lunch':hour>=18&&hour<23?'Dinner':'Snack';
 const sourceLabel=(p:FoodProduct)=>isTypical(p)?'Typical value':p.source==='manual'?'Your label':p.source;
 const newestFirst=(rows:FoodEntry[])=>[...rows].sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt));
 

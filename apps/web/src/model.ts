@@ -39,3 +39,4 @@ export function progress(sets:SetLog[],foods:FoodEntry[],weights:WeightEntry[],a
  let streak=0;const cursor=new Date(at);if(!dates.has(dayKey(cursor)))cursor.setDate(cursor.getDate()-1);while(dates.has(dayKey(cursor))){streak++;cursor.setDate(cursor.getDate()-1);}
  const xp=work.length*10+foods.length*5+weights.length*5+movement.length*15;return {xp,level:1+Math.floor(xp/250),streak,days:dates.size,workSets:work.length};
 }
+export const mealForHour=(hour=new Date().getHours()):FoodEntry['meal']=>hour>=4&&hour<11?'Breakfast':hour>=11&&hour<16?'Lunch':hour>=18&&hour<23?'Dinner':'Snack';

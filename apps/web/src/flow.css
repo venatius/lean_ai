@@ -126,3 +126,13 @@ input[type=search]::-webkit-search-cancel-button{filter:invert(1);opacity:.6}
 .app-shell .search:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .app-shell .meal-section{padding:4px 0;margin:0}
 .app-shell .meal-section>.detail-row{border-bottom:0;padding:4px 0}
+/* Body and Coach */
+.app-shell summary{display:flex}
+.app-shell summary::after{margin-left:auto}
+.app-shell .body-orientation button,.app-shell .body-modes button{font-size:14px}
+.app-shell .bar-row,.app-shell .detail-row{font-size:14px}
+.app-shell .bars+.secondary,.app-shell .detail-row+.secondary{margin-top:12px}
+.app-shell .coach-chip-row{justify-content:flex-start}
+.app-shell .coach-thread{max-height:none;overflow:visible}
+.app-shell .message span{font-size:12px;letter-spacing:0}
+.app-shell .message p{font-size:16px}
