@@ -41,7 +41,7 @@ export function search(query:string,cached:FoodProduct[]=[]):FoodProduct[] {
  const tokens=q.split(' ');
  // "egg" should offer eggs before egg noodles, and foods named first before foods that only mention it.
  const forms=q.includes(' ')?[q]:wordForms(q);
- const rank=(p:FoodProduct)=>Math.min(...forms.map(f=>clean(p.name)===f||clean(p.name.split(',')[0])===f?0:clean(p.name).startsWith(f)?1:2));
+ const rank=(p:FoodProduct)=>Math.min(...forms.map(f=>clean(p.name)===f||clean(p.name.split(',')[0])===f?0:clean(p.name).startsWith(f)||f.length>=4&&oneSlip(f,clean(p.name))?1:2));
  const groups=tokens.map(wordForms),all=[...foods.values()],words=new Map(all.map(p=>[p.id,clean(p.name).split(' ')]));
  const matching=(test:(word:string,form:string)=>boolean)=>all.filter(p=>groups.every(forms=>forms.some(form=>words.get(p.id)!.some(w=>test(w,form))))||p.barcode===query);
  let found=matching((w,form)=>w.startsWith(form));

@@ -143,3 +143,14 @@ input[type=search]::-webkit-search-cancel-button{filter:invert(1);opacity:.6}
 .past-exercise{margin-bottom:16px}
 .past-exercise h3{margin-bottom:4px}
 dialog .danger-button{margin-top:16px}
+@media(max-width:767px){
+ /* The day's food starts on the first screen: title and scan share a row, macros sit side by side. */
+ .app-shell .food-intro{display:flex;flex-direction:row;align-items:center;justify-content:space-between;margin-bottom:16px}
+ .app-shell .food-intro h1{margin:0}
+ .app-shell .food-intro .primary{width:auto;flex:none}
+ .app-shell .macro-bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ .app-shell .macro-bar>div:first-child{flex-direction:column;align-items:flex-start;gap:0}
+ .app-shell .macro-overage{display:none}
+ .app-shell .day-nav{margin:4px 0}
+ .app-shell .recent-foods .list-button{padding-top:8px;padding-bottom:8px}
+}

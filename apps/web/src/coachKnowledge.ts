@@ -20,7 +20,7 @@ const tidy=(text:string)=>text.toLowerCase().trim().replaceAll('’',"'").replac
 
 function safety(t:string):string|null{
  if(/\b(chest (pain|tight\w*)|faint(ed|ing)?|pass(ed)? out|can'?t breathe|short(ness)? of breath)\b/.test(t))return 'Stop training now. Chest pain, fainting or trouble breathing needs urgent medical help, so call your local emergency number. I cannot assess this.';
- if(/\b(hurts?|hurting|pain|painful|injur\w*|sprain\w*|dizzy|swollen|numb\w*)\b/.test(t))return 'Do not train through pain. Leave out anything that brings it on, and see a doctor or physiotherapist if it is sharp, swollen, numb or not easing in a few days. I cannot assess injuries.\n\nTo keep training around it, add the area under Settings, Profile, such as “bad shoulder”. Then tap Rebuild this session in Workout and Lean leaves out the exercises that load it most.';
+ if(/\b(hurts?|hurting|pain|painful|injur\w*|sprain\w*|dizzy|swollen|numb\w*)\b/.test(t))return 'Do not train through pain. Leave out anything that brings it on, and see a doctor or physiotherapist if it is sharp, swollen, numb or not easing in a few days. I cannot assess injuries.\n\nTo keep training around it, add the area in Settings, under Training, such as “bad shoulder”. Then tap Rebuild this session in Workout and Lean leaves out the exercises that load it most.';
  return null;
 }
 function aboutFood(t:string,{snapshot:s,profile,workout,food}:CoachData):string|null{
