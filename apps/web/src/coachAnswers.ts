@@ -23,7 +23,7 @@ export function questionSubject(text:string):Subject|null {
  if(/\bweek\b/.test(t))return 'week';
  if(/\b(sore|recover\w*|fresh|tired|muscles?)\b/.test(t))return 'recovery';
  if(/\b(calories?|kcal|protein|carbs?|fat|macros?)\b/.test(t))return 'macros';
- if(/\b(eat|food|meals?|breakfast|lunch|dinner|snack|cook|hungry)\b/.test(t))return 'meals';
+ if(/\b(eat|eating|food|meals?|breakfast|lunch|dinner|snack|cook|hungry)\b/.test(t))return 'meals';
  if(/\b(streak|progress|level|consistent|doing)\b/.test(t))return 'streak';
  if(/\b(train|training|workout|exercises?|session|today|gym|lift|next|plan)\b/.test(t))return 'plan';
  return null;
