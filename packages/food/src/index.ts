@@ -34,20 +34,34 @@ function oneSlip(typed:string,word:string):boolean{
  }
  return false;
 }
-export function search(query:string,cached:FoodProduct[]=[]):FoodProduct[] {
- const q=clean(query);if(!q || q.length>200)return [];
+const numbers:Record<string,number>={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,half:.5};
+/** Splits "2 eggs" or "150 g chicken" into the food and how much of it was typed. */
+export function splitQuantity(query:string):{name:string;count?:number;grams?:number}{
+ const text=query.trim().toLowerCase(),weight=text.match(/^(\d+(?:\.\d+)?)\s*(?:g|gm|grams?)\s+(?:of\s+)?(.+)$/);
+ if(weight)return {name:weight[2],grams:+weight[1]};
+ const count=text.match(/^(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|half)\s+(?:(?:cups?|slices?|pieces?|bowls?|glass(?:es)?|cans?|scoops?|plates?|servings?)\s+(?:of\s+)?)?(?:an?\s+)?(.+)$/);
+ return count?{name:count[2],count:numbers[count[1]]??+count[1]}:{name:query};
+}
+/** Ranked matches, and whether they are only a guess at what was typed. */
+export function lookup(query:string,cached:FoodProduct[]=[]):{products:FoodProduct[];guess:boolean} {
+ const typed=find(query,cached),{name}=splitQuantity(query);
+ return typed.products.length&&!typed.guess||name===query?typed:find(name,cached);
+}
+export const search=(query:string,cached:FoodProduct[]=[]):FoodProduct[]=>lookup(query,cached).products;
+function find(query:string,cached:FoodProduct[]):{products:FoodProduct[];guess:boolean} {
+ const q=clean(query);if(!q || q.length>200)return {products:[],guess:false};
  const foods=new Map(starterFoods.map(p=>[p.id,copy(p)]));
  for(const p of cached){const valid=FoodProductSchema.safeParse(p);if(valid.success)foods.set(p.id,copy(valid.data));}
  const tokens=q.split(' ');
  // "egg" should offer eggs before egg noodles, and foods named first before foods that only mention it.
  const forms=q.includes(' ')?[q]:wordForms(q);
  const rank=(p:FoodProduct)=>Math.min(...forms.map(f=>clean(p.name)===f||clean(p.name.split(',')[0])===f?0:clean(p.name).startsWith(f)||f.length>=4&&oneSlip(f,clean(p.name))?1:2));
- const groups=tokens.map(wordForms),all=[...foods.values()],words=new Map(all.map(p=>[p.id,clean(p.name).split(' ')]));
+ const groups=tokens.map(wordForms),all=[...foods.values()],words=new Map(all.map(p=>[p.id,clean(p.name.replace(/\b(no|without) \w+/gi,' ')).split(' ')]));
  const matching=(test:(word:string,form:string)=>boolean)=>all.filter(p=>groups.every(forms=>forms.some(form=>words.get(p.id)!.some(w=>test(w,form))))||p.barcode===query);
- let found=matching((w,form)=>w.startsWith(form));
+ let guess=false,found=matching((w,form)=>w.startsWith(form));
  // Only guess at a typo when nothing matches as typed.
- if(!found.length)found=matching((w,form)=>form.length>=4&&oneSlip(form,w));
- return found.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+ if(!found.length){found=matching((w,form)=>form.length>=4&&oneSlip(form,w));guess=found.length>0}
+ return {products:found.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name)),guess};
 }
 const aliases:Record<string,string>={apple:'usda:171688',apples:'usda:171688',banana:'usda:173944',bananas:'usda:173944',avocado:'usda:171705','raw spinach':'usda:168462',spinach:'usda:168462','hard boiled egg':'usda:173424','hard boiled eggs':'usda:173424',mango:'usda:169910','olive oil':'usda:171413','raw chicken breast':'usda:171077'};
 export function matchVision(result:VisionResult,products:FoodProduct[],corrections:Record<string,number>={}):ReturnType<FoodAPI['matchVision']> {

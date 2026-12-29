@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
 import { FoodProductSchema } from '@lean/shared';
-import { food, servingsFor, typicalFoods } from './index';
+import { food, lookup, servingsFor, splitQuantity, typicalFoods } from './index';
 it('keeps every typical food valid, unique and in line with its own macros',()=>{
  expect(new Set(typicalFoods.map(x=>x.id)).size).toBe(typicalFoods.length);
  for(const p of typicalFoods){
   FoodProductSchema.parse(p);const n=p.per100g,energy=n.protein*4+(n.carbs-n.fiber)*4+n.fiber*2+n.fat*9;
-  expect(Math.abs(energy-n.kcal),`${p.name}: ${energy.toFixed(0)} vs ${n.kcal}`).toBeLessThanOrEqual(Math.max(12,n.kcal*.13));
+  // Alcohol carries energy that the macros do not show.
+  if(!['typical:beer','typical:wine'].includes(p.id))expect(Math.abs(energy-n.kcal),`${p.name}: ${energy.toFixed(0)} vs ${n.kcal}`).toBeLessThanOrEqual(Math.max(12,n.kcal*.13));
   expect(n.protein+n.carbs+n.fat,p.name).toBeLessThanOrEqual(101);expect(n.sugar,p.name).toBeLessThanOrEqual(n.carbs+.3);
  }
 });
@@ -25,4 +26,10 @@ it('finds everyday foods offline and counts fruit',()=>{
 it('finds foods by plural, everyday name and small typos',()=>{
  for(const [query,name] of [['eggs',/^Egg/],['coffee',/coffee/],['chai',/^Chai/],['coke',/^Cola/],['paratha',/^Paratha/],['protein shake',/^Protein shake/],['chiken',/^Chicken/],['bananna',/^Banana/],['tomatoes',/^Tomato/],['chapati',/^Roti/]] as [string,RegExp][])expect(food.search(query,typicalFoods)[0]?.name,query).toMatch(name);
  expect(food.search('zzzz',typicalFoods)).toEqual([]);
+});
+it('reads a quantity in front of a food and labels guesses as guesses',()=>{
+ expect(food.search('2 eggs',typicalFoods)[0].id).toBe('usda:173424');expect(food.search('150 g rice',typicalFoods)[0].id).toBe('typical:rice');
+ for(const [query,name] of [['beer','Beer'],['pear','Pear'],['sugar','Sugar, white']])expect(food.search(query,typicalFoods)[0].name).toBe(name);
+ expect(lookup('eggs',typicalFoods).guess).toBe(false);expect(lookup('chiken',typicalFoods).guess).toBe(true);
+ expect(splitQuantity('two slices of bread')).toEqual({name:'bread',count:2});
 });
