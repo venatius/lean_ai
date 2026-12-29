@@ -2,6 +2,8 @@ import { FoodEntrySchema, FoodProductSchema, NutrientsSchema, VisionResultSchema
 import { starterFoods, fruitVegetableIds } from './starter';
 import { normalizeOFF, normalizeUSDA, validateBarcode } from './normalize';
 import { preparePhoto } from './photo';
+import { typicalFruitVeg } from './typical';
+export { isTypical, servingsFor, typicalFoods, type Serving } from './typical';
 export { normalizeOFF, normalizeUSDA, validateBarcode, preparePhoto };
 export { starterProvenance } from './starter';
 const keys: (keyof Nutrients)[]=['kcal','protein','carbs','fat','fiber','sugar','sodiumMg'];
@@ -10,7 +12,7 @@ const copy=(p:FoodProduct)=>({...p,per100g:{...p.per100g}});
 export function portion(product:FoodProduct,grams:number,meal:FoodEntry['meal'],occurredAt=new Date().toISOString()):FoodEntry {
  const p=FoodProductSchema.parse(product);const nutrients={...p.per100g};
  for(const key of keys)nutrients[key]=p.per100g[key]*grams/100;
- return FoodEntrySchema.parse({id:crypto.randomUUID(),productId:p.id,name:p.name,grams,nutrients,meal,source:p.source,confidence:'manual',fruitVegServings:fruitVegetableIds.has(p.id)?grams/80:0,occurredAt});
+ return FoodEntrySchema.parse({id:crypto.randomUUID(),productId:p.id,name:p.name,grams,nutrients,meal,source:p.source,confidence:'manual',fruitVegServings:fruitVegetableIds.has(p.id)||typicalFruitVeg.has(p.id)?grams/80:0,occurredAt});
 }
 export function totals(entries:FoodEntry[]):Nutrients {
  const total:Nutrients={kcal:0,protein:0,carbs:0,fat:0,fiber:0,sugar:0,sodiumMg:0};
@@ -21,7 +23,9 @@ export function search(query:string,cached:FoodProduct[]=[]):FoodProduct[] {
  const foods=new Map(starterFoods.map(p=>[p.id,copy(p)]));
  for(const p of cached){const valid=FoodProductSchema.safeParse(p);if(valid.success)foods.set(p.id,copy(valid.data));}
  const tokens=q.split(' ');
- return [...foods.values()].filter(p=>tokens.every(t=>clean(p.name).split(' ').some(w=>w.startsWith(t))) || p.barcode===query).sort((a,b)=>Number(clean(b.name)===q)-Number(clean(a.name)===q)||a.name.localeCompare(b.name));
+ // "egg" should offer eggs before egg noodles, and foods named first before foods that only mention it.
+ const rank=(p:FoodProduct)=>clean(p.name)===q||clean(p.name.split(',')[0])===q?0:clean(p.name).startsWith(q)?1:2;
+ return [...foods.values()].filter(p=>tokens.every(t=>clean(p.name).split(' ').some(w=>w.startsWith(t))) || p.barcode===query).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
 }
 const aliases:Record<string,string>={apple:'usda:171688',apples:'usda:171688',banana:'usda:173944',bananas:'usda:173944',avocado:'usda:171705','raw spinach':'usda:168462',spinach:'usda:168462','hard boiled egg':'usda:173424','hard boiled eggs':'usda:173424',mango:'usda:169910','olive oil':'usda:171413','raw chicken breast':'usda:171077'};
 export function matchVision(result:VisionResult,products:FoodProduct[],corrections:Record<string,number>={}):ReturnType<FoodAPI['matchVision']> {

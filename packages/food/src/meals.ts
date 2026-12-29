@@ -2,8 +2,8 @@ import type { FoodEntry, MealPreferences, Nutrients } from '@lean/shared';
 
 // Generic values per 100 g, rounded from typical USDA FoodData Central entries.
 // They plan a meal; brands and cooking change the real figure, so entries stay "estimated".
-type Row=[string,number,number,number,number,number,number,number,string?];
-const table:Record<string,Row>={
+export type Row=[string,number,number,number,number,number,number,number,string?];
+export const table:Record<string,Row>={
  // name, kcal, protein, carbs, fat, fiber, sugar, sodium mg, tags
  oats:['Rolled oats, dry',379,13.2,67.7,6.5,10.1,1,6,'gluten'],
  milk:['Semi-skimmed milk',50,3.4,4.8,2,0,4.8,44,'dairy'],
