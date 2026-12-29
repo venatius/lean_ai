@@ -45,15 +45,24 @@ export function splitQuantity(query:string):Quantity{
  const count=text.match(/^(\d+(?:\.\d+)?|an?|one|two|three|four|five|six|half)\s+(?:(tbsp|tsp|tablespoon|teaspoon|cup|slice|piece|bowl|glass|can|scoop|plate|serving|handful)(?:e?s)?\s+(?:of\s+)?)?(?:an?\s+)?(.+)$/);
  return count?{name:count[3],count:numbers[count[1]]??+count[1],...(count[2]?{unit:count[2].replace('tablespoon','tbsp').replace('teaspoon','tsp')}:{})}:{name:query};
 }
-const spoons:Record<string,number>={tbsp:15,tsp:5,cup:240,glass:250};
+const spoons:Record<string,number>={tbsp:15,tsp:5,glass:250};
+/** One piece, for foods whose everyday serving is a handful, a cup or a bag. */
+const pieces:Record<string,number>={almonds:1.2,cashews:1.6,walnuts:4,mixed_nuts:1.5,peanuts:.8,raisins:.5,strawberries:12,grapes:5,berries:1.5,cherries:8,fries:5,crisps:2,mushrooms:18,tomato:120,peppers:120,prawns:12,lettuce:10,popcorn:.1,pineapple:80,watermelon:285};
+/** A level cup, where the serving list uses bowls instead. */
+const cups:Record<string,number>={oats:80,granola:110,cornflakes:30,muesli:85,almonds:140,cashews:135,walnuts:100,peanuts:145,mixed_nuts:140,raisins:145,popcorn:8,greens:30,lettuce:36,salad:50,yogurt:245,plain_yogurt:245,latte:240,cappuccino:240,lassi:240,black_coffee:240,cola:240,protein_shake:240,sugar:200};
 /** Grams for a typed amount, from the food's own servings where they exist. Undefined when nothing was typed. */
 export function typedGrams(product:Pick<FoodProduct,'id'>,{count,grams,unit}:Quantity):number|undefined{
  if(grams!==undefined)return grams>0&&grams<=5000?grams:undefined;if(count===undefined)return undefined;
- const servings=servingsFor(product),named=(test:RegExp)=>servings.find(x=>test.test(x.label.toLowerCase()));
- const one=unit?named(new RegExp(`^(1 )?${unit}\\b`))?.grams??spoons[unit]:undefined;
- const total=count*(one??(named(/^(whole|medium)\b/)??named(/^1\b/)??servings[0]).grams);
- return total>0&&total<=5000?Math.round(total*10)/10:undefined;
+ const servings=servingsFor(product),key=product.id.replace(/^typical:/,''),named=(test:RegExp)=>servings.find(x=>test.test(x.label.toLowerCase()));
+ // Only a serving that is one whole thing can be counted. Otherwise leave the amount for the person to pick.
+ const single=named(/^(whole|medium)\b/)??named(/^1( (piece|slice|naan|sandwich|can|skewer|scoop.*|large|small|medium))?$/);
+ const one=unit&&unit!=='piece'?named(new RegExp(`^(1 )?${unit}\\b`))?.grams??(unit==='cup'?cups[key]:unit==='tbsp'||unit==='tsp'?spoons[unit]:unit==='glass'&&servings.some(x=>x.label==='1 cup'||x.label==='Glass')?spoons.glass:undefined):pieces[key]??single?.grams??(count<=2&&!unit?servings[0].grams:undefined);
+ if(one===undefined)return undefined;
+ const total=count*one;
+ return total>0&&total<=(unit?5000:2000)?Math.round(total*10)/10:undefined;
 }
+/** What people almost always mean by one plain word. */
+const usual:Record<string,string>={milk:'typical:milk',chicken:'typical:chicken',cheese:'typical:cheddar_cheese',beef:'typical:beef',nuts:'typical:mixed_nuts',salad:'typical:salad',peas:'typical:peas',soup:'typical:lentil_soup',beans:'typical:beans',cream:'typical:cream',onion:'typical:onion',corn:'typical:corn',peanuts:'typical:peanuts'};
 /** Ranked matches, and whether they are only a guess at what was typed. */
 export function lookup(query:string,cached:FoodProduct[]=[]):{products:FoodProduct[];guess:boolean} {
  const typed=find(query,cached),{name}=splitQuantity(query);
@@ -67,7 +76,7 @@ function find(query:string,cached:FoodProduct[]):{products:FoodProduct[];guess:b
  const tokens=q.split(' ');
  // "egg" should offer eggs before egg noodles, and foods named first before foods that only mention it.
  const forms=q.includes(' ')?[q]:wordForms(q);
- const rank=(p:FoodProduct)=>Math.min(...forms.map(f=>clean(p.name)===f||clean(p.name.split(',')[0])===f?0:clean(p.name).startsWith(f)||f.length>=4&&oneSlip(f,clean(p.name))?1:2));
+ const rank=(p:FoodProduct)=>forms.some(f=>usual[f]===p.id)?-1:Math.min(...forms.map(f=>clean(p.name)===f||clean(p.name.split(',')[0])===f?0:clean(p.name).startsWith(f)||f.length>=4&&oneSlip(f,clean(p.name))?1:2));
  const groups=tokens.map(wordForms),all=[...foods.values()],words=new Map(all.map(p=>[p.id,clean(p.name.replace(/\b(no|without) \w+/gi,' ')).split(' ')]));
  const matching=(test:(word:string,form:string)=>boolean)=>all.filter(p=>groups.every(forms=>forms.some(form=>words.get(p.id)!.some(w=>test(w,form))))||p.barcode===query);
  let guess=false,found=matching((w,form)=>w.startsWith(form));

@@ -38,3 +38,12 @@ it('turns a typed amount into grams',()=>{
  for(const [text,g] of [['4 eggs',200],['200g chicken',200],['chicken 200g',200],['500 ml milk',500],['1 tbsp peanut butter',16],['two slices of bread',60],['2 bananas',240],['1 cup rice',160],['0.5 kg potato',500]] as [string,number][])expect(grams(text),text).toBe(g);
  expect(grams('eggs')).toBeUndefined();
 });
+it('never multiplies a handful or a cup by a count of pieces',()=>{
+ const grams=(text:string)=>{const p=lookup(text,typicalFoods).products[0];return p&&typedGrams(p,splitQuantity(text))};
+ for(const [text,g] of [['10 almonds',12],['5 strawberries',60],['1 cup oats',80],['10 fries',50],['3 dates',24],['2 kiwis',140],['6 sushi',168],['2 sausages',100]] as [string,number][])expect(grams(text),text).toBe(g);
+ for(const p of [...food.starterFoods,...typicalFoods]){const g=typedGrams(p,{name:'',count:10});expect(g===undefined||g*p.per100g.kcal/100<=5500,`${p.name}: ${g}`).toBe(true)}
+});
+it('offers the everyday food first for plain words',()=>{
+ for(const [query,name] of [['milk',/milk/i],['500 ml milk',/milk/i],['chicken',/^Chicken breast/],['cheese',/^Cheddar/],['peas',/^Green peas/],['nuts',/^Mixed nuts/],['onion',/^Onion/]] as [string,RegExp][])expect(lookup(query,typicalFoods).products[0].name,query).toMatch(name);
+ expect(lookup('milk',typicalFoods).products[0].name).not.toMatch(/chocolate/i);
+});
