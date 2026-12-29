@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ProfileSchema,type Profile} from '@lean/shared';
 import {Choices,Field,Notice,num,str} from './ui';
+import {LimitsField} from './LimitsField';
 import {now} from './model';
 const steps=['You','Goal','Training'];
 type Goal=Profile['goal']|'';
@@ -44,7 +45,7 @@ export function ProfileWizard({onSave}:{onSave:(p:Profile,place?:'HOME'|'GYM')=>
    <Choices name="place" legend="Where will you train first?" hint="Home starts with dumbbells to 12 kg, a bench and a pull-up bar. Change what you own in Settings." defaultValue="HOME" options={[['HOME','At home'],['GYM','At the gym']]}/>
    <Choices name="days" legend="Strength days each week" defaultValue="4" options={['1','2','3','4','5','6'].map(x=>[x,x])}/>
    <Choices name="minutes" legend="Time for one session" defaultValue="60" options={['30','45','60','75','90'].map(x=>[x,`${x} min`])}/>
-   <Field label="Injuries, limits or movements to avoid (optional)" hint="Name movements or muscle groups to exclude. Review every generated plan; this is not injury treatment."><textarea name="limitations" maxLength={2000} rows={2}/></Field>
+   <LimitsField/>
   </div>
   <p className="fine-print">Calorie targets and recovery are estimates. Your measurements stay in your local account until you choose to connect sync.</p>
   {error&&<Notice error>{error}</Notice>}<div className="form-actions">{step>0&&<button type="button" className="secondary" disabled={busy} onClick={()=>setStep(step-1)}>Back</button>}<button type="submit" className="primary" disabled={busy}>{busy?'Saving…':step<2?'Continue':'Create my plan'}</button></div>

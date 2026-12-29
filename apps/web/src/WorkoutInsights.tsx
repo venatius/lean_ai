@@ -10,7 +10,7 @@ function sessionTitle(value:string){
 export const setCount=(n:number)=>`${n} ${n===1?'set':'sets'}`;
 export function readableTitle(value:string){const text=sessionTitle(value).replaceAll('_',' ');return text.charAt(0).toUpperCase()+text.slice(1);}
 export function loadLabel(weight:number,kind:Exercise['loadType']){return kind==='bodyweight'?'Bodyweight':weight>0?`${weight} kg${kind==='per_dumbbell'?' per hand':''}`:'Choose load';}
-export function isCriticalWarning(value:string){return /no feasible|only explicit|injury|limitation|unavailable|not available|exclude:/i.test(value);}
+export function isCriticalWarning(value:string){return /no feasible|only explicit|^injuries and limits|injury|limitation|unavailable|not available|exclude:/i.test(value);}
 export function warningText(value:string,equipment:EquipmentProfile){
  const volume=value.match(/^([a-z_]+): approximately ([\d.]+) equivalent weekly sets;/);
  if(volume)return `${readableTitle(volume[1])}: about ${volume[2]} weekly sets in this plan. Review your training balance for this schedule and equipment.`;

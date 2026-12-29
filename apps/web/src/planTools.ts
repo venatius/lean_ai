@@ -10,7 +10,7 @@ export const mealPreferences=(settings:Settings)=>settings.mealPreferences??DEFA
 /** Options for the plan generator that come from approved preferences. */
 export function planTuning(settings:Settings,today=dayKey()){
  const p=trainingPreferences(settings);
- return {focus:p.focus,avoid:p.restingExercises.filter(x=>x.until>=today).map(x=>x.id),easy:!!p.easyUntil&&p.easyUntil>=today};
+ return {restSeconds:settings.restSeconds,focus:p.focus,avoid:p.restingExercises.filter(x=>x.until>=today).map(x=>x.id),easy:!!p.easyUntil&&p.easyUntil>=today};
 }
 /** Earlier logs only have a typed name, so recognise the obvious ones. */
 export function activityType(row:Cardio):ActivityType|'mobility' {

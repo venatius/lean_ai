@@ -1,12 +1,16 @@
 import { EquipmentProfileSchema, ExerciseSchema, MUSCLES, ProfileSchema, ReadinessSchema, SetLogSchema, WeightEntrySchema, WorkoutPlanSchema, type EquipmentProfile, type Exercise, type Muscle, type Pattern, type Profile, type Readiness, type SetLog, type WeightEntry, type WorkoutAPI, type PlannedExercise, type TrainingPreferences } from '@lean/shared';
 import { defaultEquipment, exercises } from './catalog';
 import { focusMuscles } from './activities';
+import { isExcluded, limitNote } from './limits';
 
 export { exercises, defaultEquipment } from './catalog';
 export * from './activities';
 export * from './mobility';
 export * from './review';
-type Tuning={focus?:TrainingPreferences['focus'];avoid?:string[]};
+export { isExcluded, limitNote } from './limits';
+type Tuning={focus?:TrainingPreferences['focus'];avoid?:string[];restSeconds?:number};
+/** Big leg lifts get 30 seconds more than everything else. */
+const restFor=(pattern:Pattern,tuning:Tuning)=>clamp(Math.round(tuning.restSeconds??90),10,600)+(pattern==='squat'||pattern==='hinge'?30:0);
 
 const clamp = (value:number, low:number, high:number) => Math.max(low,Math.min(high,value));
 const rounded = (value:number, step:number) => Math.round(value/step)*step;
@@ -28,10 +32,14 @@ export function isFeasible(exercise:Exercise,equipment:EquipmentProfile):boolean
  return ex.loadType!=='per_dumbbell' || (available.has('dumbbell') && limitKg(gear)>=gear.dumbbellMinKg);
 }
 
-function excluded(exercise:Exercise,limitations:string):boolean {
- // Explicit editable exclusions. Other injury prose cannot be interpreted safely.
- const tokens=limitations.toLowerCase().split(/[\n,;]+/).map(s=>s.trim());
- return tokens.some(token=>token===`exclude:exercise:${exercise.id}` || token===`exclude:pattern:${exercise.pattern}` || exercise.primaryMuscles.some(m=>token===`exclude:muscle:${m}`));
+/** A light first dumbbell for this person, so nobody starts every lift at the smallest weight. */
+const startShare:Partial<Record<Pattern,number>>={horizontal_push:.1,horizontal_pull:.12,vertical_push:.07,squat:.1,hinge:.12,lunge:.08,elbow_flexion:.06,shoulder_abduction:.04,carry:.14};
+export function startingLoad(profile:Profile,exercise:Exercise,equipment:EquipmentProfile):number {
+ if(exercise.loadType!=='per_dumbbell')return 0;
+ const small=exercise.primaryMuscles.length===1&&['rear_delts','forearms'].includes(exercise.primaryMuscles[0]);
+ const target=profile.weightKg*(small?.04:startShare[exercise.pattern]??.05)*(profile.sex==='female'?.6:1)*(profile.age>=60?.7:1);
+ const min=equipment.dumbbellMinKg,step=equipment.dumbbellStepKg,cap=limitKg(equipment);
+ return Number((min+Math.max(0,Math.floor((Math.min(cap,target)-min+1e-8)/step))*step).toFixed(3));
 }
 
 export function alternatives(exerciseId:string,equipment:EquipmentProfile,custom:Exercise[]=[]):Exercise[] {
@@ -151,13 +159,13 @@ export function generatePlan(profile:Profile,equipment:EquipmentProfile,options:
  const warnings:string[]=[];
  if(deload) warnings.push(options.easy?'Easier week: fewer hard sets, as you approved.':'Deload: lower hard sets after six weeks or a performance stall. Confirm recovery and technique.');
  if(gear.id==='HOME') warnings.push('Home limits: quads, glutes and hamstrings may outgrow 12 kg per hand. Use split squats, single-leg hinges and controlled tempo; gym loading may eventually be needed.');
- if(p.limitations.trim()) warnings.push('Only explicit exclude:exercise:id, exclude:pattern:id and exclude:muscle:id entries are enforced. Review other injury or limitation text before training.');
+ const limits=limitNote(p.limitations);if(limits) warnings.push(limits);
  const schedule=weeklySchedule(p,gear,history,options);
  if(gear.id==='GYM'&&history.some(log=>log.equipmentId==='HOME')) warnings.push('Equipment switch review: history remains linked by pattern. Different machines/implements need a manual load check; review the new plan once before training.');
  const patterns=schedule[dayIndex].map(ex=>ex.pattern);
  const planned:PlannedExercise[]=[];
  for(const pattern of patterns) {
-  const candidates=exercises.filter(ex=>ex.pattern===pattern&&isFeasible(ex,gear)&&!excluded(ex,p.limitations));
+  const candidates=exercises.filter(ex=>ex.pattern===pattern&&isFeasible(ex,gear)&&!isExcluded(ex,p.limitations));
   if(!candidates.length){warnings.push(`No feasible ${pattern.replaceAll('_',' ')} exercise in this inventory and exclusion list.`);continue;}
   const selected=schedule[dayIndex][planned.length]??candidates[0];
   const previous=sameExerciseLogs(selected,history);
@@ -165,7 +173,7 @@ export function generatePlan(profile:Profile,equipment:EquipmentProfile,options:
   const progression=suggestProgression(repGoal,previous,gear);
   const baseline=allocatedSets(selected,schedule);
   const sets=clamp(Math.round(baseline*factor*(deload?.55:1)),1,MAX_SETS_PER_EXERCISE);
-  planned.push({id:`${week}-${dayIndex}-${selected.id}`,exerciseId:selected.id,sets,reps:progression.reps,weightKg:progression.weightKg,...(progression.durationSeconds?{durationSeconds:progression.durationSeconds}:{}),restSeconds:pattern==='squat'||pattern==='hinge'?120:90,tempo:progression.tempo,notes:progression.note});
+  planned.push({id:`${week}-${dayIndex}-${selected.id}`,exerciseId:selected.id,sets,reps:progression.reps,weightKg:previous.length?progression.weightKg:startingLoad(p,selected,gear),...(progression.durationSeconds?{durationSeconds:progression.durationSeconds}:{}),restSeconds:restFor(pattern,options),tempo:progression.tempo,notes:progression.note});
  }
  // Readiness can raise the allocation: trim the final prescription as well.
  const minutes=()=>5+planned.length+planned.reduce((n,item)=>n+item.sets*(item.restSeconds+45)/60,0);
@@ -176,7 +184,7 @@ export function generatePlan(profile:Profile,equipment:EquipmentProfile,options:
 }
 
 function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[],tuning:Tuning={}):Exercise[][] {
- const allowed=exercises.filter(ex=>isFeasible(ex,gear)&&!excluded(ex,profile.limitations)),resting=new Set(tuning.avoid??[]);
+ const allowed=exercises.filter(ex=>isFeasible(ex,gear)&&!isExcluded(ex,profile.limitations)),resting=new Set(tuning.avoid??[]);
  // Rest an exercise only when another one still trains the same pattern and muscle.
  const available=allowed.filter(ex=>!resting.has(ex.id)||!allowed.some(other=>!resting.has(other.id)&&other.pattern===ex.pattern&&overlap(other,ex)>0));
  const covered=new Set<Muscle>();
@@ -194,7 +202,7 @@ function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[],t
   for(const accessory of pool.filter(ex=>ex.primaryMuscles.length===1&&ex.secondaryMuscles.length===0)) if(!selected.includes(accessory))selected.push(accessory);
   // Fit a useful number of movements before allocating sets. Main split patterns
   // retain priority; rotate accessories toward muscles not yet covered this week.
-  const maxMovements=Math.max(1,Math.floor((profile.sessionMinutes-5)/7));
+  const maxMovements=Math.max(1,Math.floor((profile.sessionMinutes-5)/Math.max(5,7*(restFor('core',tuning)+45)/135)));
   const main=selected.slice(0,Math.min(4,maxMovements));
   for(const ex of main)for(const muscle of ex.primaryMuscles)covered.add(muscle);
   const remaining=selected.filter(ex=>!main.includes(ex));
@@ -204,19 +212,24 @@ function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[],t
   }
   return main;
  });
- allocateSchedule(schedule,profile.sessionMinutes,focusMuscles[tuning.focus??'balanced']);
+ allocateSchedule(schedule,profile.sessionMinutes,focusMuscles[tuning.focus??'balanced'],tuning);
  return schedule;
 }
 /** More sets of one exercise in a session add little; reach weekly volume with other days or movements. */
 export const MAX_SETS_PER_EXERCISE=5;
 const setAllocationCache=new WeakMap<Exercise[][],Map<string,number>>();
-function allocateSchedule(schedule:Exercise[][],sessionMinutes:number,focus:Muscle[]):void {
+/** Compound lifts carry the session; small and core work stays shorter. Focus muscles earn one more. */
+const setCeiling=(item:Exercise,focus:Muscle[])=>Math.min(MAX_SETS_PER_EXERCISE,(item.primaryMuscles.length+item.secondaryMuscles.length>=3&&!['core','carry'].includes(item.pattern)?4:3)+(item.primaryMuscles.some(m=>focus.includes(m))?1:0));
+function allocateSchedule(schedule:Exercise[][],sessionMinutes:number,focus:Muscle[],tuning:Tuning):void {
  const entries=schedule.flat(), unique=[...new Set(entries)];
  const allocation=new Map(unique.map(item=>[item.id,1]));
+ const fits=(extra:Exercise)=>schedule.every(day=>!day.includes(extra)||5+day.length+day.reduce((n,ex)=>n+((allocation.get(ex.id)??1)+(ex===extra?1:0))*(restFor(ex.pattern,tuning)+45)/60,0)<=sessionMinutes);
+ // One lonely set is rarely worth the setup: everything gets a second before anything gets a third.
+ for(const item of unique)if(fits(item))allocation.set(item.id,2);
  const totals=()=>Object.fromEntries(MUSCLES.map(m=>[m,entries.reduce((n,item)=>n+(allocation.get(item.id)??1)*(item.primaryMuscles.includes(m)?1:item.secondaryMuscles.includes(m)?.5:0),0)])) as Record<Muscle,number>;
  for(let i=0;i<200;i++) {
   const current=totals();
-  const candidate=unique.filter(item=>(allocation.get(item.id)??1)<MAX_SETS_PER_EXERCISE&&schedule.every(day=>!day.includes(item)||5+day.length+day.reduce((n,ex)=>n+((allocation.get(ex.id)??1)+(ex===item?1:0))*((ex.pattern==='squat'||ex.pattern==='hinge'?120:90)+45)/60,0)<=sessionMinutes)).map(item=>{
+  const candidate=unique.filter(item=>(allocation.get(item.id)??1)<setCeiling(item,focus)&&fits(item)).map(item=>{
    const freq=entries.filter(e=>e.id===item.id).length;
    const gain=MUSCLES.reduce((n,m)=>{const contribution=(item.primaryMuscles.includes(m)?1:item.secondaryMuscles.includes(m)?.5:0)*freq;return n+Math.min(Math.max(0,(focus.includes(m)?15:10)-current[m]),contribution)*(focus.includes(m)?1.5:1)-Math.max(0,current[m]+contribution-20)*3;},0);
    return {item,gain};
