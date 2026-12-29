@@ -40,3 +40,5 @@ export function progress(sets:SetLog[],foods:FoodEntry[],weights:WeightEntry[],a
  const xp=work.length*10+foods.length*5+weights.length*5+movement.length*15;return {xp,level:1+Math.floor(xp/250),streak,days:dates.size,workSets:work.length};
 }
 export const mealForHour=(hour=new Date().getHours()):FoodEntry['meal']=>hour>=4&&hour<11?'Breakfast':hour>=11&&hour<16?'Lunch':hour>=18&&hour<23?'Dinner':'Snack';
+/** One date style everywhere: "Tue 29 Dec", with the year once it is not this one. Takes a day or a full timestamp. */
+export function shortDate(value:string,at=new Date()){const d=new Date(value.length===10?`${value}T12:00`:value);return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',...(d.getFullYear()===at.getFullYear()?{}:{year:'numeric'})})}

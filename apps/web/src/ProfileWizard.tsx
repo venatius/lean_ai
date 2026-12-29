@@ -6,7 +6,11 @@ import {now} from './model';
 const steps=['You','Goal','Training'];
 type Goal=Profile['goal']|'';
 /** kg per week offered for each goal; other goals hold weight steady. */
-const paces:Partial<Record<Goal,[string,string][]>>={cut:[['0.25','Gentle · 0.25 kg a week'],['0.5','Steady · 0.5 kg'],['0.75','Fast · 0.75 kg']],bulk:[['0.1','Lean · 0.1 kg a week'],['0.25','Steady · 0.25 kg'],['0.4','Faster · 0.4 kg']]};
+export const paces:Partial<Record<Goal,[string,string][]>>={cut:[['0.25','Gentle · 0.25 kg a week'],['0.5','Steady · 0.5 kg'],['0.75','Fast · 0.75 kg']],bulk:[['0.1','Lean · 0.1 kg a week'],['0.25','Steady · 0.25 kg'],['0.4','Faster · 0.4 kg']]};
+export const goalOptions:[Profile['goal'],string][]=[['bulk','Build muscle'],['cut','Lose fat'],['recomp','Leaner at the same weight'],['maintain','Stay where I am']];
+export const activityOptions:[string,string][]=[['1.2','Mostly sitting'],['1.375','Lightly active, some walking'],['1.55','Moderately active, on my feet'],['1.725','Very active, physical work or daily sport'],['1.9','Extremely active']];
+/** Keeps a saved value that is not one of the usual choices, so opening a form never changes it. */
+export const withCurrent=(options:string[][],value:string,text:string)=>options.some(([id])=>id===value)?options:[[value,text],...options];
 export function ProfileWizard({onSave}:{onSave:(p:Profile,place?:'HOME'|'GYM')=>Promise<void>}){
  const [step,setStep]=useState(0),[busy,setBusy]=useState(false),[goal,setGoal]=useState<Goal>(''),[error,setError]=useState('');
  const form=useRef<HTMLFormElement>(null),heading=useRef<HTMLHeadingElement>(null),lock=useRef(false);
@@ -37,9 +41,9 @@ export function ProfileWizard({onSave}:{onSave:(p:Profile,place?:'HOME'|'GYM')=>
    <Field label="Body fat · % (optional)"><input name="bodyFat" type="number" min="3" max="65" step="0.1"/></Field>
   </div><Choices name="sex" legend="Sex used for calorie estimates" hint="Used by the calorie equation; it does not define your identity." options={[['male','Male'],['female','Female']]}/></div>
   <div data-profile-step="1" hidden={step!==1}>
-   <Choices name="goal" legend="What are you working toward?" value={goal} onChange={v=>setGoal(v as Goal)} options={[['bulk','Build muscle'],['cut','Lose fat'],['recomp','Leaner at the same weight'],['maintain','Stay where I am']]}/>
+   <Choices name="goal" legend="What are you working toward?" value={goal} onChange={v=>setGoal(v as Goal)} options={goalOptions}/>
    {paces[goal]?<Choices key={goal} name="rate" legend={goal==='cut'?'How fast do you want to lose?':'How fast do you want to gain?'} defaultValue={paces[goal]![1][0]} hint={goal==='cut'?'Steady keeps more muscle and energy.':'Slower gains keep more of the new weight as muscle.'} options={paces[goal]!}/>:<input type="hidden" name="rate" value="0"/>}
-   <Choices name="activity" legend="Your usual day, outside workouts" stacked options={[['1.2','Mostly sitting'],['1.375','Lightly active, some walking'],['1.55','Moderately active, on my feet'],['1.725','Very active, physical work or daily sport'],['1.9','Extremely active']]}/>
+   <Choices name="activity" legend="Your usual day, outside workouts" stacked options={activityOptions}/>
   </div>
   <div data-profile-step="2" hidden={step!==2}>
    <Choices name="place" legend="Where will you train first?" hint="Home starts with dumbbells to 12 kg, a bench and a pull-up bar. Change what you own in Settings." defaultValue="HOME" options={[['HOME','At home'],['GYM','At the gym']]}/>

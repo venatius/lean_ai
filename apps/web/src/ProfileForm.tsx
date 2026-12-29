@@ -1,8 +1,29 @@
-import { ProfileWizard } from './ProfileWizard';
+import { useState } from 'react';
 import { ProfileSchema, type Profile } from '@lean/shared';
-import { AsyncForm, Field, num, str } from './ui';
-import { now } from './model';
+import { AsyncForm, Choices, Field, num, str } from './ui';
+import { activityOptions, goalOptions, paces, ProfileWizard, withCurrent } from './ProfileWizard';
 import { LimitsField } from './LimitsField';
-export function ProfileForm({profile,onSave}:{profile?:Profile;onSave:(p:Profile,place?:'HOME'|'GYM')=>Promise<void>}){if(!profile)return <ProfileWizard onSave={onSave}/>;return <AsyncForm label={profile?'Save profile':'Create my plan'} onSubmit={async f=>onSave(ProfileSchema.parse({id:profile?.id??'profile',name:str(f,'name'),age:num(f,'age'),sex:str(f,'sex'),heightCm:num(f,'height'),weightKg:num(f,'weight'),bodyFatPercent:str(f,'bodyFat')?num(f,'bodyFat'):undefined,activityFactor:num(f,'activity'),goal:str(f,'goal'),targetRateKgPerWeek:num(f,'rate'),daysPerWeek:num(f,'days'),sessionMinutes:num(f,'minutes'),limitations:str(f,'limitations'),createdAt:profile?.createdAt??now()}))}>
- <div className="form-grid"><Field label="What should Lean call you?"><input name="name" autoComplete="given-name" defaultValue={profile?.name??''} placeholder="Your name" required maxLength={60}/></Field><Field label="Age"><input name="age" type="number" min="18" max="100" required defaultValue={profile?.age}/></Field><Field label="Sex used for calorie estimates"><select name="sex" required defaultValue={profile?.sex??''}><option value="" disabled>Select</option><option value="male">Male</option><option value="female">Female</option></select></Field><Field label="Height · cm"><input name="height" type="number" min="100" max="230" step="0.1" required defaultValue={profile?.heightCm}/></Field><Field label="Weight · kg"><input name="weight" type="number" min="35" max="250" step="0.1" required defaultValue={profile?.weightKg}/></Field><Field label="Body fat · % (optional)"><input name="bodyFat" type="number" min="3" max="65" step="0.1" defaultValue={profile?.bodyFatPercent}/></Field><Field label="Activity level"><select name="activity" defaultValue={profile?.activityFactor??''} required><option value="" disabled>Select your usual week</option><option value="1.2">Mostly sitting</option><option value="1.375">Lightly active</option><option value="1.55">Moderately active</option><option value="1.725">Very active</option><option value="1.9">Extremely active</option></select></Field><Field label="Your goal"><select name="goal" required defaultValue={profile?.goal??''}><option value="" disabled>Choose a goal</option><option value="cut">Lose fat</option><option value="maintain">Maintain</option><option value="bulk">Build muscle</option><option value="recomp">Recomposition</option></select></Field><Field label="Target change · kg / week" hint="Use 0 for maintenance or recomposition."><input name="rate" type="number" min="0" max="0.75" step="0.05" required defaultValue={profile?.targetRateKgPerWeek}/></Field><Field label="Training days / week"><input name="days" type="number" min="1" max="6" required defaultValue={profile?.daysPerWeek}/></Field><Field label="Session length · minutes"><input name="minutes" type="number" min="15" max="120" required defaultValue={profile?.sessionMinutes}/></Field></div><LimitsField initial={profile?.limitations}/><p className="fine-print">Calorie targets and recovery are estimates. Your measurements stay in your local account until you choose to connect sync.</p>
- </AsyncForm>}
+export type ProfileSection='you'|'goal'|'limits';
+/** Setup for a new person, or one short sheet at a time for an existing profile. */
+export function ProfileForm({profile,section='you',onSave}:{profile?:Profile;section?:ProfileSection;onSave:(p:Profile,place?:'HOME'|'GYM')=>Promise<void>}){
+ const [goal,setGoal]=useState<Profile['goal']>(profile?.goal??'maintain');
+ if(!profile)return <ProfileWizard onSave={onSave}/>;
+ const save=(changes:Partial<Profile>)=>onSave(ProfileSchema.parse({...profile,...changes}));
+ if(section==='limits')return <AsyncForm label="Save limits" onSubmit={async f=>save({limitations:str(f,'limitations')})}><LimitsField initial={profile.limitations}/></AsyncForm>;
+ if(section==='goal'){
+  const rate=String(profile.targetRateKgPerWeek),offered=paces[goal],start=goal===profile.goal?rate:offered?.[1][0];
+  return <AsyncForm label="Save goal and schedule" onSubmit={async f=>save({goal,targetRateKgPerWeek:num(f,'rate'),daysPerWeek:num(f,'days'),sessionMinutes:num(f,'minutes')})}>
+   <Choices name="goal" legend="What are you working toward?" value={goal} onChange={v=>setGoal(v as Profile['goal'])} options={goalOptions}/>
+   {offered?<Choices key={goal} name="rate" legend={goal==='cut'?'How fast do you want to lose?':'How fast do you want to gain?'} defaultValue={start} options={goal===profile.goal?withCurrent(offered,rate,`Now · ${rate} kg a week`):offered}/>:<input type="hidden" name="rate" value="0"/>}
+   <Choices name="days" legend="Strength days each week" defaultValue={String(profile.daysPerWeek)} options={['1','2','3','4','5','6'].map(x=>[x,x])}/>
+   <Choices name="minutes" legend="Time for one session" defaultValue={String(profile.sessionMinutes)} options={withCurrent(['30','45','60','75','90'].map(x=>[x,`${x} min`]),String(profile.sessionMinutes),`${profile.sessionMinutes} min`)}/>
+  </AsyncForm>;
+ }
+ const activity=String(profile.activityFactor);
+ return <AsyncForm label="Save profile" onSubmit={async f=>save({name:str(f,'name'),age:num(f,'age'),sex:str(f,'sex') as Profile['sex'],heightCm:num(f,'height'),weightKg:num(f,'weight'),bodyFatPercent:str(f,'bodyFat')?num(f,'bodyFat'):undefined,activityFactor:num(f,'activity')})}>
+  <div className="form-grid"><Field label="Name"><input name="name" autoComplete="given-name" defaultValue={profile.name??''} required maxLength={60}/></Field><Field label="Age"><input name="age" type="number" inputMode="numeric" min="18" max="100" required defaultValue={profile.age}/></Field><Field label="Height · cm"><input name="height" type="number" inputMode="decimal" min="100" max="230" step="0.1" required defaultValue={profile.heightCm}/></Field><Field label="Weight · kg"><input name="weight" type="number" inputMode="decimal" min="35" max="250" step="0.1" required defaultValue={profile.weightKg}/></Field><Field label="Body fat · % (optional)"><input name="bodyFat" type="number" inputMode="decimal" min="3" max="65" step="0.1" defaultValue={profile.bodyFatPercent}/></Field></div>
+  <Choices name="sex" legend="Sex used for calorie estimates" defaultValue={profile.sex} options={[['male','Male'],['female','Female']]}/>
+  <Choices name="activity" legend="Your usual day, outside workouts" stacked defaultValue={activity} options={withCurrent(activityOptions,activity,`Now · ${activity}`)}/>
+  <p className="fine-print">Your calorie and protein targets are worked out from these.</p>
+ </AsyncForm>;
+}
