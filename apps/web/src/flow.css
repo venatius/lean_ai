@@ -155,3 +155,8 @@ dialog .danger-button{margin-top:16px}
  .app-shell .recent-foods .list-button{padding-top:8px;padding-bottom:8px}
 }
 .app-shell .detail-row button{font-size:var(--ui-secondary);min-height:44px}
+.app-shell{--ui-caption:13px}
+@media(max-width:767px){
+ /* The whole map and the start of the weekly balance fit one screen. */
+ .body-map .avatar-wrap .lean-avatar svg{max-height:340px}
+}
