@@ -8,8 +8,8 @@
 .app-shell details>summary{gap:12px}
 .segmented.compact+.primary,.mobility-start{margin-top:16px}
 @media(max-width:767px){
- /* Messages sit at the top on a phone, clear of the buttons people are tapping. */
- .app-shell .toast{top:calc(10px + env(safe-area-inset-top));bottom:auto;left:16px;right:16px;width:auto;max-width:none;transform:none;justify-content:space-between;padding:10px 16px;font-size:14px;min-height:52px}
+ /* Messages sit just above the tab bar, and at the top in a live workout, where the bottom is all buttons. */
+ .app-shell .toast{top:auto;bottom:calc(var(--nav-height) + 12px + env(safe-area-inset-bottom));left:16px;right:16px;width:auto;max-width:none;transform:none;justify-content:space-between;padding:10px 16px;font-size:14px;min-height:52px}
  .app-shell .toast button{min-width:44px;min-height:44px;margin-right:-8px}
 }
 .readiness-chips.is-stacked{display:grid}
@@ -80,7 +80,7 @@
 @media(max-width:767px){.app-main:has(.workout-focus) .topbar{display:none}.app-main:has(.workout-focus) #main-content{padding-top:calc(12px + env(safe-area-inset-top))}}
 /* Home: what to do now, quick logging, then the day. */
 .home-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
-.hero-card{background:linear-gradient(130deg,var(--body-burgundy),var(--surface) 75%)}
+.app-shell .hero-card.card{background:linear-gradient(130deg,var(--body-burgundy),var(--surface) 75%)}
 .app-shell .hero-card h2{font:400 34px/1.1 var(--font-display);letter-spacing:-.02em}
 .hero-label{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:14px;color:var(--accent)}
 .hero-actions{display:grid;gap:8px}
@@ -207,3 +207,25 @@ dialog .readiness-choices{margin-bottom:24px}
 .weight-now strong small{font:16px var(--font-body);color:var(--muted);margin-left:6px}
 .app-shell .body-map .body-orientation{margin:0;width:auto}
 .lead-card{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+/* One clear lead card per screen, quieter cards after it. */
+.app-shell .card.lead-card,.app-shell .card.workout-summary{background:linear-gradient(130deg,var(--body-burgundy),var(--surface) 75%)}
+@media(max-width:767px){.app-shell:has(.workout-focus) .toast{bottom:auto;top:calc(10px + env(safe-area-inset-top))}}
+.recovery-mini{display:flex;justify-content:center;gap:32px;margin:4px 0 12px}
+.recovery-mini .lean-avatar{margin:0;width:88px}
+.recovery-mini .lean-avatar svg{max-height:180px}
+.recovery-mini figcaption{display:none}
+.app-shell .water-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.app-shell .water-chips button{padding:8px 4px}
+input[type=datetime-local],input[type=date]{min-width:0;width:100%}
+.form-grid .field:has(input[type=datetime-local]){grid-column:1/-1}
+.app-shell .exercise-card.exercise-row{padding:12px 12px 12px 20px}
+.app-shell .exercise-heading{align-items:center;margin:0}
+.app-shell .exercise-heading p{margin:2px 0 0}
+.exercise-heading .icon-button{border:0;background:none}
+.exercise-heading [aria-expanded=true] svg{transform:rotate(180deg)}
+.exercise-row>:not(.exercise-heading){margin-right:8px}
+.app-shell .exercise-actions .secondary{font-size:14px}
+.exercise-actions .secondary:last-child{grid-column:1/-1}
+.app-shell .rpe-chips strong{font-size:20px}
+@media(max-width:767px){.app-shell .page-intro .eyebrow{display:none}}
+@media(max-width:767px){.app-shell .rest-timer+.toast{bottom:calc(var(--nav-height) + 96px + env(safe-area-inset-bottom))}.app-shell:has(.workout-focus) .toast{bottom:auto}}
