@@ -13,7 +13,7 @@ export function nextPlan(workout:WorkoutAPI,profile:Profile,equipment:EquipmentP
  const readiness=[...s.readiness].filter(x=>today(x.occurredAt)).sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt))[0];
  return workout.generatePlan(profile,equipment,{...planTuning(s.settings),history:s.sets,readiness,dayIndex:finished%profile.daysPerWeek,week:1+Math.floor(finished/profile.daysPerWeek)});
 }
-/** Plans people built or loaded themselves stay put; only generated ones roll forward. */
+/** Plans people built or loaded themselves stay put; only generated ones roll forward or carry a fresh step up in load. */
 export const isGeneratedPlan=(plan:WorkoutPlan)=>/^plan-(HOME|GYM)-\d+-\d+$/.test(plan.id);
 export type Best={exerciseId:string;name:string;text:string};
 export type SessionSummary={sets:number;reps:number;exercises:number;minutes:number|null;bests:Best[];firsts:number};

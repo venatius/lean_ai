@@ -8,7 +8,7 @@ import type {Session} from './model';
 import {ExerciseImage} from './ExerciseImage';
 import {loadLabel,readableTitle,warningText} from './WorkoutInsights';
 import {workoutFocusValues} from './workoutFocusValues';
-import {nextUnfinished,workingSets,type SessionSummary} from './sessionFlow';
+import {isGeneratedPlan,nextUnfinished,workingSets,type SessionSummary} from './sessionFlow';
 
 export function WorkoutFocus({plan,session,onExit,onFinish}:{plan:WorkoutPlan;session:Session;onExit:()=>void;onFinish:()=>void}){
  const a=useApp(),sets=a.snapshot.sets,items=plan.exercises,last=Math.max(0,items.length-1);
@@ -26,10 +26,13 @@ export function WorkoutFocus({plan,session,onExit,onFinish}:{plan:WorkoutPlan;se
  }
  return <Card className="workout-focus"><div className="focus-navigation"><button className="secondary" onClick={onExit}><ChevronLeft size={18}/>Plan overview</button><button className="secondary" onClick={onFinish}>Finish workout</button></div>
   <ol className="focus-steps" aria-label="Exercises in this session">{items.map((p,i)=>{const done=workingSets(sets,session.id,p.exerciseId).length;return <li key={p.id}><button aria-current={i===position?'step':undefined} aria-label={`${find(p.exerciseId)?.name??'Exercise'}, ${done} of ${p.sets} sets done`} onClick={()=>go(i)}><span style={{width:`${Math.min(100,done/p.sets*100)}%`}}/></button></li>})}</ol>
-  {!planned||!exercise?<Notice error>This exercise is unavailable. Return to the plan overview to review your equipment or choose a replacement.</Notice>:<FocusLogger key={`${session.id}:${planned.id}:${exercise.id}`} exercise={exercise} planned={planned} plannedAt={plan.createdAt} session={session} position={`${position+1} of ${items.length}`} onLogged={afterSet} nextName={find(items[position+1]?.exerciseId)?.name}/>}
+  {!planned||!exercise?<Notice error>This exercise is unavailable. Return to the plan overview to review your equipment or choose a replacement.</Notice>:<FocusLogger key={`${session.id}:${planned.id}:${exercise.id}`} exercise={exercise} planned={planned} plannedAt={isGeneratedPlan(plan)?plan.createdAt:undefined} session={session} position={`${position+1} of ${items.length}`} onLogged={afterSet} nextName={find(items[position+1]?.exerciseId)?.name}/>}
   <div className="focus-exercise-navigation"><button disabled={position===0} onClick={()=>go(position-1)}><ChevronLeft size={18}/>Previous exercise</button>{position<last?<button onClick={()=>go(position+1)}>Next exercise<ChevronRight size={18}/></button>:<button onClick={onFinish}>Review & finish</button>}</div></Card>;
 }
 
+export function requireWeight(exercise:Exercise,weight:string){
+ if(exercise.loadType!=='bodyweight'&&!(Number(weight)>0))throw Error(exercise.loadType==='per_dumbbell'?'Add the weight you held in each hand, then log it.':'Add the weight you used, including the bar, then log it.');
+}
 function Stepper({name,label,value,setValue,min,max,buttonIncrement=1,inputStep=1,disabled=false}:{name:string;label:string;value:string;setValue:(v:string)=>void;min:number;max:number;buttonIncrement?:number;inputStep?:number;disabled?:boolean}){
  const change=(direction:number)=>setValue(String(Math.max(min,Math.min(max,Math.round(((Number(value)||0)+direction*buttonIncrement)*100)/100))));
  return <div className="field"><span>{label}</span><div className="workout-stepper"><button type="button" className="stepper-button" aria-label={`Decrease ${label}`} disabled={disabled||Number(value)<=min} onClick={()=>change(-1)}>−</button><input aria-label={label} name={name} type="number" min={min} max={max} step={inputStep} required disabled={disabled} value={value} onChange={e=>setValue(e.target.value)}/><button type="button" className="stepper-button" aria-label={`Increase ${label}`} disabled={disabled||Number(value)>=max} onClick={()=>change(1)}>+</button></div></div>;
@@ -37,12 +40,15 @@ function Stepper({name,label,value,setValue,min,max,buttonIncrement=1,inputStep=
 
 const effortWords:Record<number,string>={6:'4 left',7:'3 left',8:'2 left',9:'1 left',10:'None'};
 function RestPanel({planned}:{planned:PlannedExercise}){
- const a=useApp(),end=a.timer.end,[started]=useState(Date.now());
- if(!end)return null;
+ const a=useApp(),end=a.timer.end;
+ return end?<RestRing key={end} end={end} planned={planned}/>:null;
+}
+function RestRing({end,planned}:{end:number;planned:PlannedExercise}){
+ const a=useApp(),[started]=useState(Date.now());
  const remaining=Math.max(0,Math.ceil((end-Date.now())/1000)),total=Math.max(1,planned.restSeconds,Math.ceil((end-started)/1000));
  return <section className="focus-rest" aria-label="Rest"><div className="focus-rest-ring" role="timer" aria-label={`Rest timer: ${Math.floor(remaining/60)} minutes ${remaining%60} seconds remaining`}><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="3" opacity=".2"/><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="3" strokeDasharray={`${Math.min(1,remaining/total)*175.93} 175.93`}/></svg><strong>{Math.floor(remaining/60)}:{String(remaining%60).padStart(2,'0')}</strong></div><div><strong>Rest</strong><small>Keep Lean open for the alert</small></div><button type="button" onClick={()=>a.timer.start(remaining+30)}>+30s</button><button type="button" onClick={()=>a.timer.stop()}>Skip</button></section>;
 }
-function FocusLogger({exercise,planned,plannedAt,session,position,nextName,onLogged}:{exercise:Exercise;planned:PlannedExercise;plannedAt:string;session:Session;position:string;nextName?:string;onLogged:(working:number)=>void}){
+function FocusLogger({exercise,planned,plannedAt,session,position,nextName,onLogged}:{exercise:Exercise;planned:PlannedExercise;plannedAt?:string;session:Session;position:string;nextName?:string;onLogged:(working:number)=>void}){
  const a=useApp(),initial=workoutFocusValues(exercise,planned,a.snapshot.sets,a.equipment,{sessionId:session.id,plannedAt});
  const [weight,setWeight]=useState(initial.weight>0||exercise.loadType==='bodyweight'?String(initial.weight):''),[amount,setAmount]=useState(String(exercise.tracking==='seconds'?initial.seconds:initial.reps)),[rpe,setRpe]=useState(''),[cues,setCues]=useState(false);
  const dateEdited=useRef(false);
@@ -57,7 +63,7 @@ function FocusLogger({exercise,planned,plannedAt,session,position,nextName,onLog
  <RestPanel planned={planned}/>
  <AsyncForm className="focus-log-form" label="Log set & start rest" onSubmit={async f=>{
   // Zero would hide the lift from progress and records, so ask once instead of guessing.
-  if(exercise.loadType!=='bodyweight'&&!(Number(str(f,'weight'))>0))throw Error(exercise.loadType==='per_dumbbell'?'Add the weight you held in each hand, then log it.':'Add the weight you used, including the bar, then log it.');
+  requireWeight(exercise,str(f,'weight'));
   if(!str(f,'rpe'))throw Error('Tap how hard that set felt, then log it.');
   const current=(await a.data.list<Session>('workout')).find(x=>x.id===session.id);
   if(!current||current.endedAt)throw Error('This workout is no longer active. Reopen your workout.');

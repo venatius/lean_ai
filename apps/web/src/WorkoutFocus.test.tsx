@@ -4,7 +4,7 @@ import {workout} from '@lean/workout';
 import type {Profile,SetLog} from '@lean/shared';
 import {Store,type AppStore} from './store';
 import {emptySnapshot} from './model';
-import {WorkoutFocus,WorkoutFinishReview,focusOccurredAt} from './WorkoutFocus';
+import {requireWeight,WorkoutFocus,WorkoutFinishReview,focusOccurredAt} from './WorkoutFocus';
 
 const profile:Profile={id:'profile',name:'Synthetic',age:30,sex:'male',heightCm:175,weightKg:75,activityFactor:1.55,goal:'maintain',targetRateKgPerWeek:0,daysPerWeek:3,sessionMinutes:60,limitations:'',createdAt:'2026-10-18T10:00:00Z'};
 const equipment=workout.defaultEquipment[0],plan=workout.generatePlan(profile,equipment),session={id:'session',name:plan.name,planId:plan.id,startedAt:'2026-10-18T10:00:00Z'};
@@ -42,4 +42,9 @@ it('uses distinct actual save instants for untouched timestamps but preserves ed
  const html=renderToStaticMarkup(<Store value={store}><WorkoutFocus plan={fractionalPlan} session={session} onExit={()=>{}} onFinish={()=>{}}/></Store>);
  expect(html.match(/<input[^>]*name="weight"[^>]*>/)?.[0]).toContain('step="0.1"');
  expect(html.match(/<input[^>]*name="reps"[^>]*>/)?.[0]).toContain('step="1"');
+});
+it('asks for a real weight on loaded lifts only',()=>{
+ const lift=(loadType:string)=>({loadType}) as never;
+ for(const value of ['','0'])expect(()=>requireWeight(lift('total'),value)).toThrow('Add the weight');
+ expect(()=>requireWeight(lift('total'),'20')).not.toThrow();expect(()=>requireWeight(lift('bodyweight'),'0')).not.toThrow();
 });
