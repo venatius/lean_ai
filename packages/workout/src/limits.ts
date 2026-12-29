@@ -46,18 +46,21 @@ const explicit=(token:string)=>/^exclude:(exercise|pattern|muscle):/.test(token)
 const clauses=(text:string)=>text.toLowerCase().replaceAll('’',"'").split(/[\n,;.]+/).map(x=>x.trim()).filter(Boolean);
 
 const harmless=/^(none|no|nope|nil|n\/a|na|nothing)$/;
-const worry=/\b(no|not|never|avoid|skip|exclude|bad|hurts?|pain\w*|sore|injur\w*|strain\w*|torn|tear|pulled|weak|can'?t|cannot|don'?t|won'?t|problems?|issues?)\b/;
-const goodNews=/\b(fine|ok|okay|healthy|healed|recovered|love|like|enjoy|have an?|own an?|strong|good)\b/;
+const worry=/\b(no|not|never|avoid|skip|exclude|bad|hurts?|hurting|pain\w*|ach\w+|sore\w*|injur\w*|strain\w*|sprain\w*|torn|tear|tore|pulled|weak\w*|broke\w*|fractur\w*|dislocat\w*|slipped|herniat\w*|swollen|stiff\w*|unstable|clicks?|clicking|pops?|popping|tight\w*|numb\w*|tendon\w*|tendinitis|arthritis|surgery|operation|recovering|careful|can'?t|cannot|don'?t|won'?t|problems?|issues?|trouble)\b/;
+/** Only plain statements count as good news. Anything else that names a body part is treated as a limit. */
+const goodNews=/\b(is|are|am|feels?|feeling|it'?s|all|now|been)( (now|all|totally|completely|perfectly|really|very|fully|pretty|feeling))* (fine|ok|okay|good|great|healthy|healed|recovered|strong|better now)\b|\b(love|like|enjoy)\b|\b(have|own|got) (an? |some )?[\w -]*\b(bar|bench|machine|rack|gym|bands?|dumbbells?|mat|station)\b|^(fine|ok|okay|good|great|healthy|all good|fully healthy)$/;
 type Reading={text:string;rules:Rule[];explicit:boolean};
 /** One reading per phrase, so a phrase Lean did not understand is never hidden behind one it did. */
 const calm=(text:string)=>text.replace(notHurting,' ').replace(allClear,' ');
 const allGood=(text:string)=>(goodNews.test(text)||calm(text)!==text)&&!worry.test(calm(text));
 /** "no problem with squats", "no pain in my knee" and "my knee doesn't hurt" are good news too. */
 const notHurting=/\b(no|never had( any)?|without|zero) (pain|problems?|issues?|trouble) (in|with|doing|from|at|on) .*|.*\b(does not|doesn't|do not|don't|never|no longer|not) (hurts?|bother(s|ing)?|hurting)\b.*/g;
-/** "My knee is fine but my shoulder hurts" is two statements. "And" only splits when one half is good news and the other is not. */
+/** "My knee is fine but my shoulder hurts" is two statements. "And" only splits when good news sits beside something else. */
 const phrases=(limitations:string)=>clauses(limitations).flatMap(text=>explicit(text)?[text]:text.split(/\b(?:but|however|although|though|while|whereas|yet|except(?: for)?(?= my\b)|apart from|other than|aside from)\b/).flatMap(part=>{
  const halves=part.split(/\band\b/);
- return halves.some(allGood)&&halves.some(x=>worry.test(calm(x)))?halves:[part];
+ // "My shoulder and knee are fine" stays whole. Anything after good news, or with its own verb or complaint, stands alone.
+ const good=halves.findIndex(allGood);
+ return good>=0&&halves.some((x,i)=>!allGood(x)&&(i>good||worry.test(calm(x))||/\b(have|has|had|got|is|are|was)\b/.test(x)))?halves:[part];
 })).map(x=>x.trim()).filter(Boolean);
 function read(limitations:string):Reading[]{
  return phrases(limitations).flatMap((text):Reading[]=>{

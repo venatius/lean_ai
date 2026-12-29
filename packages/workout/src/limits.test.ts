@@ -68,3 +68,10 @@ it('always acts on the injured area, however the good news is worded',()=>{
  }
  expect(missed.slice(0,12)).toEqual([]);
 });
+it('treats a named body part as a limit unless it is plainly fine',()=>{
+ for(const [bad,area] of [['broken wrist','wrist'],['dislocated shoulder','shoulder'],['slipped disc','back'],['unstable shoulder','shoulder'],['swollen ankle','ankle'],['stiff neck','neck'],['weird clicking hip','hip'],['torn acl','knee'],['new shoulder','shoulder']]){
+  for(const text of [`I have a ${bad}`,`I've got a ${bad}`,bad,`my elbow is fine and I have a ${bad}`,`I have a ${bad} but I love training`]){expect(exercises.some(e=>isExcluded(e,text)),text).toBe(true);expect(limitNote(text),text).toContain(area)}
+ }
+ for(const text of ['my knee is fine and my shoulder is dislocated','I tore my shoulder','shoulder surgery last year','recovering from a shoulder injury'])expect(patterns(text).has('vertical_push'),text).toBe(false);
+ for(const text of ['my knees feel great','my shoulder is fully healed','I enjoy squats','I have a squat rack','I am healthy','all good'])expect(limitNote(text),text).toBeNull();
+});
