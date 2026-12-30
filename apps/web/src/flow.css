@@ -261,3 +261,7 @@ input[type=datetime-local],input[type=date]{min-width:0;width:100%}
  .done-hero,.done-stats>div,.done-bests li{animation:done-in .45s cubic-bezier(.2,.8,.2,1) backwards}
  .done-stats>div{animation-delay:.12s}.done-stats>div+div{animation-delay:.2s}.done-stats>div+div+div{animation-delay:.28s}.done-bests li{animation-delay:.2s}.done-bests li+li{animation-delay:.3s}
 }
+/* The session reads as one list, not a stack of separate cards. */
+.exercise-list{border:1px solid var(--line);border-radius:24px;background:var(--surface);overflow:hidden}
+.app-shell .exercise-list .exercise-card.exercise-row{border:0;border-radius:0;background:none;box-shadow:none;margin:0;padding:12px 8px 12px 12px}
+.app-shell .exercise-list .exercise-card+.exercise-card{border-top:1px solid var(--line)}
