@@ -229,3 +229,13 @@ input[type=datetime-local],input[type=date]{min-width:0;width:100%}
 .app-shell .rpe-chips strong{font-size:20px}
 @media(max-width:767px){.app-shell .page-intro .eyebrow{display:none}}
 @media(max-width:767px){.app-shell .rest-timer+.toast{bottom:calc(var(--nav-height) + 96px + env(safe-area-inset-bottom))}.app-shell:has(.workout-focus) .toast{bottom:auto}}
+/* Screen readers get the heading first on each page, but nobody asked to see a box around it. */
+:is(h1,h2,h3)[tabindex="-1"]:focus{outline:none}
+.energy-ring{position:relative;width:80px;height:80px;flex:none}
+.energy-ring svg{width:100%;transform:rotate(-90deg)}
+.energy-ring circle{fill:none;stroke:var(--line);stroke-width:7}
+.energy-ring .energy-ring-fill{stroke:var(--accent);stroke-linecap:round}
+.energy-ring .energy-ring-fill[stroke-dasharray^="0 "]{stroke:none}
+.energy-ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600}
+.app-shell .nutrition-summary-head{flex-wrap:nowrap;align-items:center;margin-bottom:12px}
+.app-shell .nutrition-summary-head p{margin-bottom:4px}
