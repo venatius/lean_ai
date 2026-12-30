@@ -246,6 +246,6 @@ input[type=datetime-local],input[type=date]{min-width:0;width:100%}
 .exercise-map figcaption{display:none}
 .done-hero{padding:20px;margin-bottom:16px;border-radius:20px;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 28%,transparent),transparent 75%)}
 .done-hero svg{color:var(--accent)}
-.done-hero>p{font:28px/1.1 var(--font-display);margin:8px 0 16px}
+.app-shell .done-hero>p,dialog .done-hero>p{color:var(--ink);font:28px/1.1 var(--font-display);margin:8px 0 16px}
 .done-hero .done-bests{margin:0}
 .toast .toast-undo{margin-left:auto;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
