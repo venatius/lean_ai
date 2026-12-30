@@ -222,15 +222,32 @@ export function didYouMean(text:string):string{
 /** Words a plain question may use. Anything else means it asks for more than Lean's own numbers can answer. */
 const plainWords=new Set(("a about again all am an and any are as at be been best can cook could day did do does doing done eat eaten enough feel feeling food for from fresh get give go going good got gym had has have having how hungry i i'm i've in is it left lift list long lot macros many me meal meals much muscle muscles my next need now of ok on or plan please progress ready recover recovered recovering recovery remaining rest should show so sore still streak summary tell than that the then there this time tired to today today's tonight too train training up was week weekly well what what's when where which will with work workout workouts exercise exercises session sessions level consistent far already make take tomorrow evening morning breakfast lunch dinner snack snacks calorie calories kcal protein carb carbs fat target targets suggest recommend idea ideas out strength lifting working eating rather just also some something your you more another").split(' '));
 const plainQuestion=(t:string)=>t.replace(/\blog(ged)?\b/g,' ').split(/[^a-z']+/).filter(Boolean).every(x=>plainWords.has(x));
+/** "I ran this morning" is worth logging, but needs a time first. Lifting is logged set by set. */
+function saidTrained(t:string):string|null{
+ const said=dayInText(t).text.replace(/^(?:earlier today|earlier|today|this morning|this afternoon|this evening|tonight),? /,'').replace(/,? (?:earlier today|earlier|today|just now|this morning|this afternoon|this evening|tonight)$/,'');
+ if(/\b(not|never|didn't|no|almost|nearly)\b/.test(said))return null;
+ if(/^(?:i(?:'ve)? )?(?:just )?(?:lifted|lifted weights|did (?:some )?(?:weights|strength)|did (?:a |my )?(?:gym|strength|weights) (?:session|workout)|worked out|went to the gym)(?: for .+)?$/.test(said))return 'Nice work. Log lifting in Workout, set by set, so your next session can build on it. Tap Start workout and enter the sets you did.';
+ if(!/^(?:i(?:'ve)? )?(?:just )?(?:(?:ran|jogged|swam|cycled|biked|walked|hiked|rowed|rode)(?: (?:about )?[\d.]+ ?(?:km|k|m|met(?:er|re)s|kilomet(?:er|re)s?))?|(?:run|played|went for|did|finished|rode)\b.*(?:\b|\d)(?:run|jog|swim|ride|bike|walk|hike|padel|tennis|football|basketball|cycling|running|swimming))$/.test(said)||/\b(?:\d+ ?)?min(?:ute)?s?\b|hour/.test(said))return null;
+ return 'Nice work. How long did it take? Tell me again with the time, such as “I ran 5 km in 30 minutes”, and I will prepare it to log.';
+}
+/** "Can I run tonight?" depends on what is planned and on the muscles it uses. */
+function okToMove(t:string,{snapshot:s,workout,profile,plan}:CoachData):string|null{
+ const move=t.match(/^(?:can|could|should|may) i (?:still )?(?:go (?:for )?(?:a )?)?.*\b(run|jog|swim|cycle|bike|ride|walk|hike|row|padel|tennis|football|basketball)\w*\b|^(?:is it|am i) (?:ok|okay|fine|safe|good)\b.*\b(run|jog|swim|cycle|bike|ride|walk|hike|row|padel|tennis|football|basketball)\w*\b/),name=move?.[1]??move?.[2];
+ if(!name||!/\b(today|tonight|now|this (?:morning|afternoon|evening))\b/.test(t)||/\b(hurt\w*|pain\w*|injur\w*|sick|ill|fever|swollen)\b/.test(t))return null;
+ const arms=name==='swim'||name==='row',area:Muscle[]=arms?['lats','front_delts','side_delts']:['quads','hamstrings','glutes','calves'],low=Math.round(Math.min(...avatar.muscleStates(s.sets.filter(x=>!x.warmup),[...workout.exercises,...s.exercises]).filter(m=>area.includes(m.muscle)).map(m=>m.recoveryPercent)));
+ const lifts=plan&&weekView(s,profile).some(d=>(d.isToday||d.isPast)&&d.items.some(x=>x.item.kind==='strength'&&!x.done))?` ${readableTitle(plan.name)} is also due today, so lift first if you do both.`:'';
+ const body=arms?'back and shoulders':'legs';
+ return `${name==='walk'?'Yes, walking is fine on any day.':low>=66?`Yes. Your ${body} look about ${low}% recovered.`:`You can, but keep it easy. Your ${body} are only about ${low}% recovered.`}${lifts} That is an estimate from your logged sets, so go by how you feel.`;
+}
 /** Everything Lean can answer from the device, tried in order of how much a wrong answer would matter. */
 export function localReply(text:string,data:CoachData):string|null{
  const t=tidy(text),danger=safety(t);if(danger)return danger;
- const specific=diary(t,data)??trainingLog(t,data)??dailyNeed(t,data)??readyMuscle(t,data)??namedDay(t,data)??aboutFood(t,data)??technique(t,data);if(specific)return specific;
+ const trained=saidTrained(t);if(trained)return trained;
+ const specific=diary(t,data)??trainingLog(t,data)??dailyNeed(t,data)??readyMuscle(t,data)??okToMove(t,data)??namedDay(t,data)??aboutFood(t,data)??technique(t,data);if(specific)return specific;
  if(/\b(water|hydrat\w*|drink enough)\b/.test(t)){
   const had=data.snapshot.water.filter(x=>today(x.occurredAt)).reduce((n,x)=>n+x.ml,0)/1000,goal=Math.round(data.profile.weightKg*.033*4)/4;
   return `You have logged ${had.toFixed(2)} L today. A fair guide at your size is about ${goal} L a day from all drinks, and more when it is hot or you sweat a lot.`;
  }
  const fact=facts.find(([test])=>test.test(t));if(fact)return fact[1];
- if(/^(?:i(?:'ve)? )?(?:just )?(?:ran|run|swam|cycled|walked|hiked|rowed|played|went for|did|finished)\b.*(?:\b|\d)(?:km|k|m|met(?:er|re)s|kilomet(?:er|re)s?|run|swim|ride|walk|hike|padel|tennis|football|basketball|cycling|running|swimming)$/.test(dayInText(t).text)&&!/\b(?:\d+ ?)?min(?:ute)?s?\b|hour/.test(t))return 'Nice work. How long did it take? Tell me again with the time, such as “I ran 5 km in 30 minutes”, and I will prepare it to log.';
- const subject=plainQuestion(t)&&!/^(is|are) my\b/.test(t)?questionSubject(text):null;return subject?coachAnswer(subject,data):null;
+ const subject=plainQuestion(t)&&!/^(is|are) my\b/.test(t)?questionSubject(text):null;return subject?coachAnswer(subject,data,t):null;
 }

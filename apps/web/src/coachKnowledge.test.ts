@@ -122,3 +122,16 @@ it('takes the time of day as when, not as part of the run or the food',()=>{
  const data={snapshot:structuredClone(emptySnapshot)};
  expect(foodCommands('drank 3 coffees',data)).toHaveLength(1);expect(clarify('ate 80 bananas',data)).toContain('80 bananas is a lot');
 });
+it('answers for the meal that was named, whatever the time is',()=>{
+ for(const [text,meal] of [['what should I have for dinner tonight?','For dinner'],['what should I eat for breakfast?','For breakfast'],['any snack ideas, what can I eat as a snack?','For a snack'],['what is good for lunch?','For lunch']])expect(ask(text),text).toContain(meal);
+});
+it('asks how long an activity took, and sends lifting to Workout',()=>{
+ for(const text of ['I ran this morning','I swam today','I went for a run this morning','did a 5k run today','rode my bike today','jogged 3 km'])expect(ask(text),text).toContain('How long did it take');
+ expect(ask('lifted weights for 45 minutes today')).toContain('Log lifting in Workout');
+ for(const text of ['I did not go for a run today','my friend ran this morning','I want to run'])expect(ask(text)??'',text).not.toContain('How long did it take');
+ expect(parseCommand('rode 15 km in 40 minutes')).toMatchObject({activity:'cycle',minutes:40});expect(parseCommand('rode my bike for 40 minutes')).toMatchObject({activity:'cycle',minutes:40});
+});
+it('says whether a run or swim fits today',()=>{
+ expect(ask('Can I run tonight?')).toContain('Your legs');expect(ask('is it ok to swim today?')).toContain('back and shoulders');
+ expect(ask('can I run tonight with a knee that hurts?')).not.toContain('Your legs look');expect(ask('can I eat pizza tonight?')??'').not.toContain('recovered');
+});
