@@ -19,7 +19,7 @@ const greeting=(hour=new Date().getHours())=>hour<5?'Up late':hour<12?'Good morn
 
 /** The one thing to do now: resume, start, or rest and see what is next. */
 function TodayCard({navigate}:{navigate:Navigate}){
- const a=useApp(),s=a.snapshot,plan=a.plan,active=s.sessions.find(x=>!x.endedAt),finished=trainedToday(s),[busy,setBusy]=useState(false);
+ const a=useApp(),s=a.snapshot,plan=a.plan,active=s.sessions.find(x=>!x.endedAt),finished=trainedToday(s).filter(x=>!x.partial),[busy,setBusy]=useState(false);
  const week=weekView(s,a.profile),strength=(d:(typeof week)[number])=>d.items.some(x=>x.item.kind==='strength'&&!x.done);
  const due=week.some(d=>(d.isToday||d.isPast)&&strength(d)),nextDay=week.find(d=>!d.isPast&&!d.isToday&&strength(d));
  const title=plan?readableTitle(plan.name):'',meta=plan?`${plan.exercises.length} exercises · about ${estimatedSessionMinutes(plan)} min`:'';
