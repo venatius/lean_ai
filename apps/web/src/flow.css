@@ -251,4 +251,6 @@ input[type=datetime-local],input[type=date]{min-width:0;width:100%}
 .toast .toast-undo{margin-left:auto;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
 .undo-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 16px;margin-bottom:16px;border-radius:16px;background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .undo-row button{width:auto;min-height:44px}
-@media(min-width:1024px){.app-shell .macro-bars,.app-shell .nutrition-summary-head{max-width:720px}}
+/* With room to spare, the day's energy and its three macros share one full-width row. */
+.app-shell :has(>.nutrition-summary){container-type:inline-size}
+@container (min-width:800px){.app-shell .nutrition-summary{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:56px;align-items:center}.app-shell .nutrition-summary .macro-bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:0}}
