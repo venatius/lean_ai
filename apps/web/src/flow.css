@@ -255,3 +255,9 @@ input[type=datetime-local],input[type=date]{min-width:0;width:100%}
 .app-shell :has(>.nutrition-summary){container-type:inline-size}
 @container (min-width:800px){.app-shell .nutrition-summary{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:56px;align-items:center}.app-shell .nutrition-summary .macro-bars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:0}}
 .exercise-map img{position:absolute;inset:0;width:100%;height:100%;max-width:none;margin:0;border-radius:0;object-fit:cover;filter:saturate(.55) brightness(.92)}
+/* Finishing is the reward, so the results arrive one after another. */
+@media(prefers-reduced-motion:no-preference){
+ @keyframes done-in{from{opacity:0;transform:translateY(12px)}}
+ .done-hero,.done-stats>div,.done-bests li{animation:done-in .45s cubic-bezier(.2,.8,.2,1) backwards}
+ .done-stats>div{animation-delay:.12s}.done-stats>div+div{animation-delay:.2s}.done-stats>div+div+div{animation-delay:.28s}.done-bests li{animation-delay:.2s}.done-bests li+li{animation-delay:.3s}
+}
