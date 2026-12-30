@@ -154,10 +154,11 @@ function dailyNeed(t:string,data:CoachData):string|null{
 }
 /** "I ran 5 km yesterday" is a run, and the day is yesterday. Only days that have already happened count. */
 export function dayInText(text:string,at=new Date()):{text:string;date?:string}{
- const found=text.match(/,? (?:(yesterday)(?: (?:morning|afternoon|evening|night|at lunch))?|(last night)|(?:on |last |on last )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?: (?:morning|afternoon|evening|night))?)[.!]*$/i)??text.match(/^(?:(yesterday)|(last night)),? (?=i\b)/i);
+ const part='(?: (?:morning|afternoon|evening|night|at lunch))?',found=text.match(new RegExp(`(?:^|,? )(?:(?:the )?(day before yesterday)|(yesterday)|(last night)|(a|one|two|three|four|five|six|[1-9]) days? ago|(?:on |last |on last )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday))${part}(?=[ ,.!]|$)`,'i'));
  if(!found)return {text};
- const back=found[3]?(at.getDay()-weekdays.indexOf(found[3].toLowerCase())+7)%7||7:1;
- return {text:text.replace(found[0],''),date:shiftDay(dayKey(at),-back)};
+ const [phrase,twoDays,,,ago,named]=found,words=['','a','two','three','four','five','six'];
+ const back=twoDays?2:ago?Number(ago)||Math.max(1,words.indexOf(ago.toLowerCase())):named?(at.getDay()-weekdays.indexOf(named.toLowerCase())+7)%7||7:1;
+ return {text:text.replace(phrase,'').replace(/^[ ,]+|[ .!]+$/g,''),date:shiftDay(dayKey(at),-back)};
 }
 /** "Chicken breast for lunch" is chicken breast, and the meal is lunch. */
 export function mealInName(full:string):{name:string;meal?:'Breakfast'|'Lunch'|'Dinner'|'Snack'}{
@@ -172,6 +173,13 @@ export function foodCommand(text:string,{snapshot:s}:Pick<CoachData,'snapshot'>)
  const typed=said.match(/^(?:please )?(?:log|add|(?:i(?:'ve)? )?(?:just )?(?:ate|had|eaten|finished)) (.+)$/)?.[1];if(!typed||/\b(and|km|minutes?|reps?|sets?|weight|water)\b/.test(typed))return null;
  const quantity=splitQuantity(typed),{products,guess}=lookup(quantity.name,[...typicalFoods,...s.products]),grams=products[0]&&!guess?typedGrams(products[0],quantity):undefined;
  return grams?{type:'log_food',grams,name:meal?`${quantity.name} for ${meal.toLowerCase()}`:quantity.name}:null;
+}
+/** "60 g oats and 2 bananas" is two foods. Each one needs its own clear amount, or nothing is proposed. */
+export function foodCommands(text:string,data:Pick<CoachData,'snapshot'>):VoiceTool[]{
+ const {name,meal}=mealInName(tidy(text)),parts=name.split(/ *(?:,| and | plus |&) */).filter(Boolean),start=parts[0]?.match(/^.*?\b(?:log|add|ate|had|eaten|finished) /)?.[0];
+ if(!start||parts.length>6)return [];
+ const found=parts.map((x,i)=>foodCommand(`${i?`log ${x}`:x}${meal?` for ${meal.toLowerCase()}`:''}`,data));
+ return found.every(x=>x!==null)?found:[];
 }
 /** What is planned on a named day, instead of always answering for today. */
 function namedDay(t:string,{snapshot:s,profile,plan}:CoachData):string|null{
@@ -201,6 +209,6 @@ export function localReply(text:string,data:CoachData):string|null{
   return `You have logged ${had.toFixed(2)} L today. A fair guide at your size is about ${goal} L a day from all drinks, and more when it is hot or you sweat a lot.`;
  }
  const fact=facts.find(([test])=>test.test(t));if(fact)return fact[1];
- if(/^(?:i(?:'ve)? )?(?:just )?(?:ran|run|swam|cycled|walked|hiked|rowed|played|went for|did|finished)\b.*\b(?:km|k|kilomet(?:er|re)s?|run|swim|ride|walk|hike|padel|tennis|football|basketball|cycling|running|swimming)$/.test(dayInText(t).text)&&!/\bminutes?|hour/.test(t))return 'Nice work. How long did it take? Tell me again with the time, such as “I ran 5 km in 30 minutes”, and I will prepare it to log.';
+ if(/^(?:i(?:'ve)? )?(?:just )?(?:ran|run|swam|cycled|walked|hiked|rowed|played|went for|did|finished)\b.*(?:\b|\d)(?:km|k|m|met(?:er|re)s|kilomet(?:er|re)s?|run|swim|ride|walk|hike|padel|tennis|football|basketball|cycling|running|swimming)$/.test(dayInText(t).text)&&!/\b(?:\d+ ?)?min(?:ute)?s?\b|hour/.test(t))return 'Nice work. How long did it take? Tell me again with the time, such as “I ran 5 km in 30 minutes”, and I will prepare it to log.';
  const subject=plainQuestion(t)&&!/^(is|are) my\b/.test(t)?questionSubject(text):null;return subject?coachAnswer(subject,data):null;
 }

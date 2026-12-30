@@ -4,7 +4,7 @@ import { food } from '@lean/food';
 import type { Profile } from '@lean/shared';
 import { emptySnapshot } from './model';
 import { parseCommand } from '@lean/ai';
-import { dayInText, foodCommand, localReply, mealInName } from './coachKnowledge';
+import { dayInText, foodCommand, foodCommands, localReply, mealInName } from './coachKnowledge';
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:178,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-01-01T00:00:00.000Z'};
 const ask=(text:string)=>localReply(text,{snapshot:structuredClone(emptySnapshot),profile,workout,food});
 it('puts safety ahead of any training answer',()=>{
@@ -76,4 +76,18 @@ it('understands everyday ways of saying what was done or eaten',()=>{
  const said=(text:string)=>foodCommand(text,{snapshot:structuredClone(emptySnapshot)});
  expect(said('just finished two bananas after padel')).toMatchObject({type:'log_food',name:'bananas'});expect(said("I've just had 3 eggs")).toMatchObject({type:'log_food',grams:150});
  expect(ask('I ran 5 km')).toContain('How long did it take');expect(ask('played tennis yesterday')).toContain('How long did it take');
+});
+it('understands the ways people really say it',()=>{
+ const at=new Date('2026-12-30T18:00:00');
+ expect(dayInText('had 3 eggs yesterday morning for breakfast',at)).toEqual({text:'had 3 eggs for breakfast',date:'2026-12-29'});
+ expect(dayInText('cycled 18 km in 50 minutes two days ago',at)).toEqual({text:'cycled 18 km in 50 minutes',date:'2026-12-28'});
+ expect(dayInText('I swam the day before yesterday for 20 minutes',at)).toEqual({text:'I swam for 20 minutes',date:'2026-12-28'});
+ for(const [text,activity,minutes,distanceKm] of [['ran 6.5k in 38 min','run',38,6.5],['cycled 18 km in 50 minutes','cycle',50,18],['I swam 1200 m in 35 minutes','swim',35,1.2],['swam 800m in 20 min','swim',20,.8]])expect(parseCommand(text as string),text as string).toMatchObject({type:'log_activity',activity,minutes,distanceKm});
+ const said=(text:string)=>foodCommands(text,{snapshot:structuredClone(emptySnapshot)});
+ expect(said('ate 60g oats and 2 bananas')).toMatchObject([{grams:60,name:'oats'},{type:'log_food',name:'bananas'}]);
+ expect(said('had 3 eggs for breakfast')).toMatchObject([{grams:150,name:'eggs for breakfast'}]);
+ expect(said('I had 3 eggs, 200g rice and 1 banana for lunch').map(x=>x.type==='log_food'&&mealInName(x.name).meal)).toEqual(['Lunch','Lunch','Lunch']);
+ // One unclear amount means nothing is guessed.
+ expect(said('ate 60g oats and some honey')).toEqual([]);expect(said('what should I eat and drink')).toEqual([]);
+ expect(ask('I ran 6.5k')).toContain('How long did it take');expect(ask('I swam 1200m')).toContain('How long did it take');
 });
