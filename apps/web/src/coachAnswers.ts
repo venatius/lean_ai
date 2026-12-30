@@ -41,20 +41,24 @@ function planAnswer({snapshot:s,plan,workout,profile}:CoachData):string {
  const extra=others.length?` Also planned: ${sentence(others)}.`:'';
  return due?`Today is ${title}.${extra}\n\n${list}`:`Today is a rest day from lifting.${extra} Next is ${title}, ${when}.`;
 }
-function mealsAnswer(data:CoachData):string {
+/** The meal someone asks about by name, whatever the time is now. */
+const mealAsked=(text:string)=>(['Breakfast','Lunch','Dinner','Snack'] as const).find(x=>new RegExp(`\\b${x}s?\\b`,'i').test(text));
+function mealsAnswer(data:CoachData,text:string):string {
  const {snapshot:s,profile,workout,food}=data,targets=nutritionTargets(workout,profile,s.settings),eaten=food.totals(s.foods.filter(x=>today(x.occurredAt)));
  const plan=mealPlanFor(s.savedMeals)?.plan,left={kcal:Math.round(targets.kcal-eaten.kcal),protein:Math.max(0,Math.round(targets.protein-eaten.protein))};
+ const asked=mealAsked(text),chosen=asked?plan?.filter(x=>x.meal===asked):undefined;
+ if(asked&&chosen?.length)return `${asked} in your plan today: ${chosen.map(x=>`${recipes.find(r=>r.id===x.recipeId)?.name}, ${sentence(ingredients(x).map(i=>`${i.grams} g ${i.name.split(',')[0].toLowerCase()}`))}`).join('. Also ')}. Food, then Meal plan, has the method.`;
  if(plan?.length)return `Today’s meals:\n\n${plan.map(x=>`${x.meal}: ${recipes.find(r=>r.id===x.recipeId)?.name}`).join('\n')}`;
  if(left.kcal<150)return 'You are at your calorie target for today. Eat if you are hungry, and start fresh tomorrow.';
- const slot=mealForHour(),share=slot==='Snack'?.2:.35,size={kcal:Math.min(left.kcal,targets.kcal*share),protein:Math.min(left.protein,targets.protein*share)};
+ const slot=asked??mealForHour(),share=slot==='Snack'?.2:.35,size={kcal:Math.min(left.kcal,targets.kcal*share),protein:Math.min(left.protein,targets.protein*share)};
  const idea=planMeals(size,[slot],mealPreferences(s.settings),`${dayKey()}-${slot}`)[0],recipe=recipes.find(r=>r.id===idea?.recipeId);
  return `You have ${left.kcal} kcal and ${left.protein} g protein left today.${recipe?` For ${slot==='Snack'?'a snack':slot.toLowerCase()}, try ${recipe.name}: ${sentence(ingredients(idea).map(x=>`${x.grams} g ${x.name.split(',')[0].toLowerCase()}`))}.`:''} Food, then Meal plan, sets out a whole day.`;
 }
 /** Answers from what is on the device, so they work signed out and offline. */
-export function coachAnswer(subject:Subject,data:CoachData):string {
+export function coachAnswer(subject:Subject,data:CoachData,text=''):string {
  const {snapshot:s,profile,workout,food}=data;
  if(subject==='plan')return planAnswer(data);
- if(subject==='meals')return mealsAnswer(data);
+ if(subject==='meals')return mealsAnswer(data,text);
  if(subject==='macros'){const t=nutritionTargets(workout,profile,s.settings),n=food.totals(s.foods.filter(x=>today(x.occurredAt))),left=(k:'kcal'|'protein'|'carbs'|'fat')=>Math.max(0,Math.round(t[k]-n[k]));return `Left today: ${left('kcal')} kcal, ${left('protein')} g protein, ${left('carbs')} g carbs and ${left('fat')} g fat. Targets are estimates.`}
  if(subject==='week')return weekView(s,profile).map(d=>`${weekday(d.date)}: ${sentence(d.items.map(x=>`${x.label} ${x.detail}${x.done?' (done)':''}`))||'Rest'}`).join('\n');
  if(subject==='streak'){const week=weekProgress(s,s.settings,profile),weeks=consistentWeeks(s,s.settings,profile),lifted=s.sessions.filter(x=>x.endedAt).length;return `${week.done} of ${week.goal} sessions done this week. You have ${weeks} steady ${weeks===1?'week':'weeks'} in a row and ${lifted} ${lifted===1?'workout':'workouts'} logged.`}
