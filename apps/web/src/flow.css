@@ -218,7 +218,7 @@ dialog .readiness-choices{margin-bottom:24px}
 .app-shell .water-chips button{padding:8px 4px}
 input[type=datetime-local],input[type=date]{min-width:0;width:100%}
 .form-grid .field:has(input[type=datetime-local]){grid-column:1/-1}
-.app-shell .exercise-card.exercise-row{padding:12px 12px 12px 20px}
+.app-shell .exercise-card.exercise-row{padding:12px}
 .app-shell .exercise-heading{align-items:center;margin:0}
 .app-shell .exercise-heading p{margin:2px 0 0}
 .exercise-heading .icon-button{border:0;background:none}
@@ -239,3 +239,13 @@ input[type=datetime-local],input[type=date]{min-width:0;width:100%}
 .energy-ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:600}
 .app-shell .nutrition-summary-head{flex-wrap:nowrap;align-items:center;margin-bottom:12px}
 .app-shell .nutrition-summary-head p{margin-bottom:4px}
+.exercise-map{position:relative;width:56px;height:56px;flex:none;overflow:hidden;border-radius:14px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.exercise-map .lean-avatar{position:absolute;inset:-22px auto auto 50%;width:72px;margin:0;transform:translateX(-50%)}
+.exercise-map.lower .lean-avatar{inset:auto auto -4px 50%}
+.exercise-map .lean-avatar svg{display:block;width:72px;height:156px;max-height:none}
+.exercise-map figcaption{display:none}
+.done-hero{padding:20px;margin-bottom:16px;border-radius:20px;border:1px solid color-mix(in srgb,var(--accent) 50%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 28%,transparent),transparent 75%)}
+.done-hero svg{color:var(--accent)}
+.done-hero>p{font:28px/1.1 var(--font-display);margin:8px 0 16px}
+.done-hero .done-bests{margin:0}
+.toast .toast-undo{margin-left:auto;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}

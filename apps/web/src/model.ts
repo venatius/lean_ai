@@ -32,7 +32,7 @@ export async function readKind(data:DataAPI,kind:RecordKind):Promise<(snapshot:S
  if(kind==='settings')return s=>({...s,settings:rows[0]?currentSettings(rows[0] as Settings):structuredClone(DEFAULT_SETTINGS)});
  return s=>key?{...s,[key]:rows}:s;
 }
-const listOf:Partial<Record<RecordKind,keyof Snapshot>>={profile:'profiles',equipment:'equipment',plan:'plans',set:'sets',food:'foods',weight:'weights',readiness:'readiness',exercise:'exercises',water:'water',workout:'sessions',cardio:'cardio',saved_meal:'savedMeals',chat:'chats',correction:'corrections'};
+const listOf:Partial<Record<RecordKind,keyof Snapshot>>={profile:'profiles',equipment:'equipment',plan:'plans',set:'sets',food:'foods',weight:'weights',readiness:'readiness',exercise:'exercises',water:'water',workout:'sessions',cardio:'cardio',saved_meal:'savedMeals',chat:'chats',correction:'corrections',product:'products'};
 export const uid=()=>crypto.randomUUID();
 export const now=()=>new Date().toISOString();
 export function dayKey(date:string|Date=new Date()):string{const d=new Date(date);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}

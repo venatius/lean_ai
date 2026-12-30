@@ -34,11 +34,11 @@ export function ActivityForm({type,onDone,minutes,distanceKm,entry}:{type:Activi
   <Field label="How hard was it?"><select name="effort" defaultValue={effort<=4?3:effort<=6?5:effort<=8?7:9}><option value="3">Easy, could chat</option><option value="5">Moderate, short sentences</option><option value="7">Hard, a few words</option><option value="9">Very hard, near my limit</option></select></Field>
   <Field label="Date & time"><input name="date" type="datetime-local" defaultValue={localDateTime(entry?.occurredAt)} required/></Field>
   <p className="fine-print">Calories are an estimate and are not added to your food target, because your activity level already counts regular exercise.</p>
- </AsyncForm>{entry&&<DeleteActivity id={entry.id} onDone={onDone}/>}</>;
+ </AsyncForm>{entry&&<DeleteActivity entry={entry} onDone={onDone}/>}</>;
 }
-function DeleteActivity({id,onDone}:{id:string;onDone:()=>void}){
+function DeleteActivity({entry,onDone}:{entry:Cardio;onDone:()=>void}){
  const a=useApp();
- return <button className="danger-button full" onClick={async()=>{try{await a.data.remove('cardio',id,a.scope);await a.refresh();a.notify('Removed.');onDone()}catch{a.notify('That could not be removed. Try again.')}}}>Remove this entry</button>;
+ return <button className="danger-button full" onClick={async()=>{try{await a.discard('cardio',entry,'Activity removed.');onDone()}catch{a.notify('That could not be removed. Try again.')}}}>Remove this entry</button>;
 }
 function TuneForm({onDone}:{onDone:()=>void}){
  const a=useApp(),s=a.snapshot,p=trainingPreferences(s.settings),[error,setError]=useState('');
@@ -68,6 +68,6 @@ function PlanReview(){
 }
 function ActivityHistory(){
  const a=useApp(),rows=[...a.snapshot.cardio].sort((x,y)=>y.occurredAt.localeCompare(x.occurredAt)),[all,setAll]=useState(false),[editing,setEditing]=useState<string|null>(null),entry=rows.find(x=>x.id===editing),kind=entry&&activityType(entry);
- return <Card><SectionTitle title="Recent movement"/>{rows.length?rows.slice(0,all?undefined:6).map(x=>{const type=activityType(x);return <button className="list-button" key={x.id} onClick={()=>setEditing(x.id)}><span>{x.name}<small>{shortDate(x.occurredAt)} · {Math.round(x.minutes)} min{x.distanceKm?` · ${x.distanceKm} km`:''}{type!=='mobility'?` · about ${activityCalories(type,x.minutes,a.profile.weightKg,x.effort)} kcal`:''}</small></span><small>Edit</small></button>}):<p className="muted">Runs, swims, matches and stretching sessions appear here.</p>}{rows.length>6&&<button className="secondary full" aria-expanded={all} onClick={()=>setAll(!all)}>{all?'Show fewer':'Show all'}</button>}{entry&&kind&&<Modal title={entry.name} onClose={()=>setEditing(null)}>{kind==='mobility'?<><p className="muted">{Math.round(entry.minutes)} minutes of mobility on {shortDate(entry.occurredAt)}.</p><DeleteActivity id={entry.id} onDone={()=>setEditing(null)}/></>:<ActivityForm type={kind} entry={entry} onDone={()=>setEditing(null)}/>}</Modal>}</Card>;
+ return <Card><SectionTitle title="Recent movement"/>{rows.length?rows.slice(0,all?undefined:6).map(x=>{const type=activityType(x);return <button className="list-button" key={x.id} onClick={()=>setEditing(x.id)}><span>{x.name}<small>{shortDate(x.occurredAt)} · {Math.round(x.minutes)} min{x.distanceKm?` · ${x.distanceKm} km`:''}{type!=='mobility'?` · about ${activityCalories(type,x.minutes,a.profile.weightKg,x.effort)} kcal`:''}</small></span><small>Edit</small></button>}):<p className="muted">Runs, swims, matches and stretching sessions appear here.</p>}{rows.length>6&&<button className="secondary full" aria-expanded={all} onClick={()=>setAll(!all)}>{all?'Show fewer':'Show all'}</button>}{entry&&kind&&<Modal title={entry.name} onClose={()=>setEditing(null)}>{kind==='mobility'?<><p className="muted">{Math.round(entry.minutes)} minutes of mobility on {shortDate(entry.occurredAt)}.</p><DeleteActivity entry={entry} onDone={()=>setEditing(null)}/></>:<ActivityForm type={kind} entry={entry} onDone={()=>setEditing(null)}/>}</Modal>}</Card>;
 }
 export const newMobilityLog=(name:string,routineId:string,seconds:number)=>({id:uid(),name,type:'mobility' as const,routineId,minutes:Math.max(1,Math.round(seconds/60)),effort:2,occurredAt:now()});

@@ -15,7 +15,7 @@ export function SetEditor({log,exercise,onDone}:{log:SetLog;exercise?:Exercise;o
    {timed?<Field label="Duration · seconds"><input name="seconds" type="number" inputMode="numeric" min="1" max="3600" required defaultValue={log.durationSeconds}/></Field>:<Field label="Reps"><input name="reps" type="number" inputMode="numeric" min="1" max="100" required defaultValue={log.reps}/></Field>}
    <Field label="Effort · RPE 1 to 10"><input name="rpe" type="number" inputMode="decimal" min="1" max="10" step="0.5" required defaultValue={log.rpe}/></Field></div>
   <label className="check"><input name="warmup" type="checkbox" defaultChecked={log.warmup}/>Warm-up set</label></AsyncForm>
-  <button className="danger-button full" onClick={async()=>{try{await a.data.remove('set',log.id,a.scope);await a.refresh();a.notify('Set removed.');onDone()}catch{a.notify('That set could not be removed. Try again.')}}}>Remove this set</button></>;
+  <button className="danger-button full" onClick={async()=>{try{await a.discard('set',log,'Set removed.');onDone()}catch{a.notify('That set could not be removed. Try again.')}}}>Remove this set</button></>;
 }
 
 export function PastWorkout({id,exercises,onClose}:{id:string;exercises:Exercise[];onClose:()=>void}){
