@@ -165,22 +165,31 @@ export function dayInText(text:string,at=new Date()):{text:string;date?:string}{
 export function mealInName(full:string):{name:string;meal?:'Breakfast'|'Lunch'|'Dinner'|'Snack'}{
  const text=full.replace(/ (?:before|after) (?:my |the |a )?(?:work ?out|gym|training|session|run|running|swim|swimming|padel|tennis|football|basketball|match|game|class|work|school)$/i,'');
  const found=text.match(/ (?:for|at|with) (?:my )?(?:a )?(breakfast|lunch|dinner|supper|snack)(?: today)?$/i),name=(found?text.slice(0,found.index):text).replace(/ (?:today|just now|this morning|this afternoon|this evening|tonight)$/i,'');
- const word=found?.[1].toLowerCase();
+ const word=found?.[1].toLowerCase()??(/ this morning$/i.test(text)?'breakfast':/ (?:this evening|tonight)$/i.test(text)?'dinner':undefined);
  return {name,meal:word==='breakfast'?'Breakfast':word==='lunch'?'Lunch':word==='snack'?'Snack':word?'Dinner':undefined};
 }
 /** "Log 3 eggs" becomes a proposal to review, only when the food and the amount are both clear. */
 export function foodCommand(text:string,{snapshot:s}:Pick<CoachData,'snapshot'>):VoiceTool|null{
  const {name:said,meal}=mealInName(tidy(text));
- const typed=said.match(/^(?:please )?(?:log|add|(?:i(?:'ve)? )?(?:just )?(?:ate|had|eaten|finished)) (.+)$/)?.[1];if(!typed||/\b(and|km|minutes?|reps?|sets?|weight|water)\b/.test(typed))return null;
+ const typed=said.match(/^(?:please )?(?:log|add|(?:i(?:'ve)? )?(?:just )?(?:ate|had|eaten|drank|finished)) (.+)$/)?.[1];if(!typed||/\b(and|km|minutes?|reps?|sets?|weight|water)\b/.test(typed))return null;
  const quantity=splitQuantity(typed),{products,guess}=lookup(quantity.name,[...typicalFoods,...s.products]),grams=products[0]&&!guess?typedGrams(products[0],quantity):undefined;
  return grams?{type:'log_food',grams,name:meal?`${quantity.name} for ${meal.toLowerCase()}`:quantity.name}:null;
 }
 /** "60 g oats and 2 bananas" is two foods. Each one needs its own clear amount, or nothing is proposed. */
 export function foodCommands(text:string,data:Pick<CoachData,'snapshot'>):VoiceTool[]{
- const {name,meal}=mealInName(tidy(text)),parts=name.split(/ *(?:,| and | plus |&| with (?=(?:an?|\d+|one|two|three|four|five|six|half) )) */).filter(Boolean),start=parts[0]?.match(/^.*?\b(?:log|add|ate|had|eaten|finished) /)?.[0];
+ const {name,meal}=mealInName(tidy(text)),parts=name.split(/ *(?:,| and | plus |&| with (?=(?:an?|\d+|one|two|three|four|five|six|half) )) */).filter(Boolean),start=parts[0]?.match(/^.*?\b(?:log|add|ate|had|eaten|drank|finished) /)?.[0];
  if(!start||parts.length>6)return [];
  const found=parts.map((x,i)=>foodCommand(`${i?`log ${x}`:x}${meal?` for ${meal.toLowerCase()}`:''}`,data));
  return found.every(x=>x!==null)?found:[];
+}
+/** Known foods without an amount, or an amount no one drinks, deserve a useful question instead of "not sure". */
+export function clarify(text:string,{snapshot:s}:Pick<CoachData,'snapshot'>):string|null{
+ const t=tidy(text),litres=t.match(/^(?:log|add|(?:i )?(?:just )?(?:drank|had)) (\d+(?:\.\d+)?) ?(?:l|lit(?:er|re)s?)(?: of)? water$/);
+ if(litres&&Number(litres[1])>3)return `${litres[1]} litres at once is far more than is safe to drink. Was that the right amount?`;
+ const {name,meal}=mealInName(t),typed=name.match(/^(?:i(?:'ve)? )?(?:just )?(?:ate|had|eaten) (?:some |a bit of )?(.+)$/)?.[1];if(!typed)return null;
+ const parts=typed.split(/ *(?:,| and | with | plus |&) */).filter(Boolean);if(!parts.length||parts.length>4)return null;
+ const said=parts.map(x=>{const quantity=splitQuantity(x.replace(/^some /,'')),{products,guess}=lookup(quantity.name,[...typicalFoods,...s.products]);if(!products[0]||guess)return null;const servings=servingsFor(products[0]);return `${Math.round(typedGrams(products[0],quantity)??(servings[1]??servings[0]).grams)} g ${quantity.name}`});
+ return said.every(Boolean)?`How much did you have? Tell me the amounts, such as “I had ${said.join(' and ')}${meal?` for ${meal.toLowerCase()}`:''}”, and I will prepare it to log.`:null;
 }
 /** A slip of the tongue or a wrong unit is caught here, before it becomes something to approve. */
 export function implausible(tool:VoiceTool,known:(food:string)=>boolean):string|null{

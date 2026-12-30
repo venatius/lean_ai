@@ -4,7 +4,7 @@ import { food } from '@lean/food';
 import type { Profile } from '@lean/shared';
 import { emptySnapshot } from './model';
 import { parseCommand } from '@lean/ai';
-import { dayInText, foodCommand, foodCommands, implausible, localReply, mealInName } from './coachKnowledge';
+import { clarify, dayInText, foodCommand, foodCommands, implausible, localReply, mealInName } from './coachKnowledge';
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:178,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-01-01T00:00:00.000Z'};
 const ask=(text:string)=>localReply(text,{snapshot:structuredClone(emptySnapshot),profile,workout,food});
 it('puts safety ahead of any training answer',()=>{
@@ -99,4 +99,17 @@ it('questions a log that cannot be right instead of proposing it',()=>{
  expect(implausible(parseCommand('log 4 litres water'),known)).toContain('at once');
  for(const fine of ['I ran 5 km in 30 minutes','log 500 ml water','log 200g chicken breast'])expect(implausible(parseCommand(fine),known),fine).toBeNull();
  expect(foodCommands('I ate 250g of greek yogurt with a banana',{snapshot:structuredClone(emptySnapshot)})).toMatchObject([{grams:250,name:'greek yogurt'},{type:'log_food',name:'banana'}]);
+});
+it('understands everyday phrases and asks for a missing amount',()=>{
+ const data={snapshot:structuredClone(emptySnapshot)};
+ expect(parseCommand('ran 10 km in 1 hour and 5 minutes')).toMatchObject({type:'log_activity',minutes:65,distanceKm:10});
+ expect(parseCommand('cycled 40 km in 2 hours 15 minutes')).toMatchObject({minutes:135});
+ expect(parseCommand('I drank 2 glasses of water')).toEqual({type:'water',ml:500});
+ expect(foodCommands('ate 4 scrambled eggs',data)).toMatchObject([{grams:244}]);
+ expect(foodCommands('ate 150g skyr',data)).toMatchObject([{grams:150,name:'skyr'}]);
+ expect(foodCommands('drank 2 coffees',data)).toHaveLength(1);
+ expect(mealInName('4 eggs this morning')).toEqual({name:'4 eggs',meal:'Breakfast'});expect(mealInName('2 eggs this evening').meal).toBe('Dinner');
+ expect(clarify('I had chicken and rice for lunch',data)).toContain('g chicken and 160 g rice for lunch');
+ expect(clarify('log 20 litres water',data)).toContain('at once');
+ for(const other of ['I had a bad day','I had a great workout','what should I eat'])expect(clarify(other,data),other).toBeNull();
 });
