@@ -1,3 +1,4 @@
+import { activityProblem } from '@lean/workout';
 import { lookup, servingsFor, splitQuantity, typedGrams, typicalFoods } from '@lean/food';
 import { nutritionTargets } from './metrics';
 import { dayKey, today } from './model';
@@ -176,10 +177,19 @@ export function foodCommand(text:string,{snapshot:s}:Pick<CoachData,'snapshot'>)
 }
 /** "60 g oats and 2 bananas" is two foods. Each one needs its own clear amount, or nothing is proposed. */
 export function foodCommands(text:string,data:Pick<CoachData,'snapshot'>):VoiceTool[]{
- const {name,meal}=mealInName(tidy(text)),parts=name.split(/ *(?:,| and | plus |&) */).filter(Boolean),start=parts[0]?.match(/^.*?\b(?:log|add|ate|had|eaten|finished) /)?.[0];
+ const {name,meal}=mealInName(tidy(text)),parts=name.split(/ *(?:,| and | plus |&| with (?=(?:an?|\d+|one|two|three|four|five|six|half) )) */).filter(Boolean),start=parts[0]?.match(/^.*?\b(?:log|add|ate|had|eaten|finished) /)?.[0];
  if(!start||parts.length>6)return [];
  const found=parts.map((x,i)=>foodCommand(`${i?`log ${x}`:x}${meal?` for ${meal.toLowerCase()}`:''}`,data));
  return found.every(x=>x!==null)?found:[];
+}
+/** A slip of the tongue or a wrong unit is caught here, before it becomes something to approve. */
+export function implausible(tool:VoiceTool,known:(food:string)=>boolean):string|null{
+ if(tool.type==='log_activity'){const problem=activityProblem(tool.activity,tool.minutes,tool.distanceKm);return problem?`${problem} Tell me again with the right numbers and I will prepare it.`:null}
+ if(tool.type==='water'&&tool.ml>3000)return `${tool.ml/1000} litres at once is far more than is safe to drink. Was that the right amount?`;
+ if(tool.type!=='log_food')return null;
+ const food=mealInName(tool.name).name;
+ if(!known(food))return `I could not find “${food}” in your foods. Search for it in Food, or add it there from the label.`;
+ return tool.grams>1500?`${tool.grams} g of ${food} is a lot for one entry. Was that the right amount? You can log a bigger portion in Food.`:null;
 }
 /** What is planned on a named day, instead of always answering for today. */
 function namedDay(t:string,{snapshot:s,profile,plan}:CoachData):string|null{

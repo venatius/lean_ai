@@ -4,7 +4,7 @@ import { food } from '@lean/food';
 import type { Profile } from '@lean/shared';
 import { emptySnapshot } from './model';
 import { parseCommand } from '@lean/ai';
-import { dayInText, foodCommand, foodCommands, localReply, mealInName } from './coachKnowledge';
+import { dayInText, foodCommand, foodCommands, implausible, localReply, mealInName } from './coachKnowledge';
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:178,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-01-01T00:00:00.000Z'};
 const ask=(text:string)=>localReply(text,{snapshot:structuredClone(emptySnapshot),profile,workout,food});
 it('puts safety ahead of any training answer',()=>{
@@ -90,4 +90,13 @@ it('understands the ways people really say it',()=>{
  // One unclear amount means nothing is guessed.
  expect(said('ate 60g oats and some honey')).toEqual([]);expect(said('what should I eat and drink')).toEqual([]);
  expect(ask('I ran 6.5k')).toContain('How long did it take');expect(ask('I swam 1200m')).toContain('How long did it take');
+});
+it('questions a log that cannot be right instead of proposing it',()=>{
+ const known=(food:string)=>!food.includes('plutonium');
+ expect(implausible(parseCommand('ran 100 km in 10 minutes'),known)).toContain('too fast');
+ expect(implausible(parseCommand('log 5000g chicken breast'),known)).toContain('a lot for one entry');
+ expect(implausible(parseCommand('I ate 200g plutonium'),known)).toContain('could not find “plutonium”');
+ expect(implausible(parseCommand('log 4 litres water'),known)).toContain('at once');
+ for(const fine of ['I ran 5 km in 30 minutes','log 500 ml water','log 200g chicken breast'])expect(implausible(parseCommand(fine),known),fine).toBeNull();
+ expect(foodCommands('I ate 250g of greek yogurt with a banana',{snapshot:structuredClone(emptySnapshot)})).toMatchObject([{grams:250,name:'greek yogurt'},{type:'log_food',name:'banana'}]);
 });
