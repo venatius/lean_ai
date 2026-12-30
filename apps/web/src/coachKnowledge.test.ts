@@ -3,7 +3,8 @@ import { workout } from '@lean/workout';
 import { food } from '@lean/food';
 import type { Profile } from '@lean/shared';
 import { emptySnapshot } from './model';
-import { foodCommand, localReply, mealInName } from './coachKnowledge';
+import { parseCommand } from '@lean/ai';
+import { dayInText, foodCommand, localReply, mealInName } from './coachKnowledge';
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:178,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-01-01T00:00:00.000Z'};
 const ask=(text:string)=>localReply(text,{snapshot:structuredClone(emptySnapshot),profile,workout,food});
 it('puts safety ahead of any training answer',()=>{
@@ -64,4 +65,15 @@ it('logs food said the natural way, with the meal or time on the end',()=>{
  for(const text of ['I had 200g chicken breast for lunch','I ate 200 g chicken breast for my dinner','log 200 g chicken breast today']){const tool=foodCommand(text,{snapshot:structuredClone(emptySnapshot)});expect(tool,text).toMatchObject({type:'log_food',grams:200});expect(mealInName((tool as {name:string}).name).name).toBe('chicken breast')}
  expect(mealInName('rice for lunch')).toEqual({name:'rice',meal:'Lunch'});expect(mealInName('oats').meal).toBeUndefined();
  expect(foodCommand('I had 200g chicken breast yesterday',{snapshot:structuredClone(emptySnapshot)})).toBeNull();
+});
+it('takes the day out of a sentence before logging it',()=>{
+ const at=new Date('2026-12-29T18:00:00');
+ for(const [text,rest,date] of [['I ate 200g chicken breast yesterday','I ate 200g chicken breast','2026-12-28'],['I ran 5 km in 30 minutes yesterday morning.','I ran 5 km in 30 minutes','2026-12-28'],['yesterday I ate 2 eggs','I ate 2 eggs','2026-12-28'],['I played padel for an hour on Sunday','I played padel for an hour','2026-12-27'],['I swam for 20 minutes on tuesday','I swam for 20 minutes','2026-12-22']])expect(dayInText(text,at)).toEqual({text:rest,date});
+ for(const text of ['I ate 2 eggs','I run on sundays','what is planned tomorrow'])expect(dayInText(text,at).date).toBeUndefined();
+});
+it('understands everyday ways of saying what was done or eaten',()=>{
+ for(const [text,activity,minutes] of [['played tennis for an hour','tennis',60],['I went for a 5 km run in 30 minutes','run',30],['just finished a run for half an hour','run',30],['I played padel for an hour and a half with friends','padel',90],['did a 45 minute swim','swim',45],['I ran 5 km in 30 minutes','run',30]])expect(parseCommand(text as string),text as string).toMatchObject({type:'log_activity',activity,minutes});
+ const said=(text:string)=>foodCommand(text,{snapshot:structuredClone(emptySnapshot)});
+ expect(said('just finished two bananas after padel')).toMatchObject({type:'log_food',name:'bananas'});expect(said("I've just had 3 eggs")).toMatchObject({type:'log_food',grams:150});
+ expect(ask('I ran 5 km')).toContain('How long did it take');expect(ask('played tennis yesterday')).toContain('How long did it take');
 });

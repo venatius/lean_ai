@@ -6,14 +6,16 @@ function spoken(text:string):string {
  return text.replace(/^(?:(?:hey |ok |okay )?lean,? )?(?:(?:can|could) you )?(?:please )?/,'').replace(/ please$/,'')
   .replace(new RegExp(`\\b(${tens.join('|')})(?:[ -](${units.slice(1,10).join('|')}))?\\b`,'g'),(_,t:string,u?:string)=>String((tens.indexOf(t)+2)*10+(u?units.indexOf(u):0)))
   .replace(new RegExp(`\\b(${units.join('|')})\\b`,'g'),x=>String(units.indexOf(x)))
-  .replace(/(\d+(?:\.\d+)?)(kg|km|ml|g)\b/g,'$1 $2').replace(/\b(?:kilos?|kgs|kilograms?)\b/g,'kg').replace(/\b(?:k|kms|kilomet(?:er|re)s?)\b/g,'km').replace(/\bmins?\b/g,'minutes').replace(/\b1 hour\b/g,'60 minutes').replace(/\ban hour\b/g,'60 minutes').replace(/\b(\d+) hours\b/g,(_,n:string)=>`${Number(n)*60} minutes`).replace(/\bmillilit(?:er|re)s?\b/g,'ml');
+  .replace(/(\d+(?:\.\d+)?)(kg|km|ml|g)\b/g,'$1 $2').replace(/\b(?:kilos?|kgs|kilograms?)\b/g,'kg').replace(/\b(?:k|kms|kilomet(?:er|re)s?)\b/g,'km').replace(/\bmins?\b/g,'minutes').replace(/\b(?:an|1) hour and (?:a half|30 minutes)\b/g,'90 minutes').replace(/\bhalf an hour\b/g,'30 minutes').replace(/\b1 hour\b/g,'60 minutes').replace(/\ban hour\b/g,'60 minutes').replace(/\b(\d+) hours\b/g,(_,n:string)=>`${Number(n)*60} minutes`).replace(/\bmillilit(?:er|re)s?\b/g,'ml');
 }
 const moves:Record<string,string>={run:'run',ran:'run',running:'run',jog:'run',jogged:'run',swim:'swim',swam:'swim',swimming:'swim',walk:'walk',walked:'walk',walking:'walk',cycle:'cycle',cycled:'cycle',cycling:'cycle',ride:'cycle',padel:'padel',paddleboard:'paddleboard',paddleboarded:'paddleboard',paddleboarding:'paddleboard',tennis:'tennis',football:'football',basketball:'basketball',hike:'hike',hiked:'hike',hiking:'hike',row:'row',rowed:'row',rowing:'row'};
-function activity(t:string):unknown {
+function activity(text:string):unknown {
+ const t=text.replace(/ with (?!\d)[a-z' ]+$/,'').replace(/^(?:i(?:'ve)? )?(?:just )?(?:finished|had|went for|did) (?:a |an |my )?/,'did ').replace(/^(?:i(?:'ve)? )?(?:just )?(?=\w)/,'');
  const word=Object.keys(moves).join('|');
  let m=t.match(new RegExp(`^(?:i (?:just )?)?(?:log|record|add|did|went)? ?(?:a |an )?(?:(\\d+(?:\\.\\d+)?) km )?(${word})(?: (\\d+(?:\\.\\d+)?) km)? (?:in|for) (\\d+(?:\\.\\d+)?) minutes$`));
  if(m)return {type:'log_activity',activity:moves[m[2]],minutes:Number(m[4]),...(m[1]??m[3]?{distanceKm:Number(m[1]??m[3])}:{})};
  m=t.match(new RegExp(`^(?:i (?:just )?)?(?:log|record|add|did|played) (?:(\\d+(?:\\.\\d+)?) minutes of )?(${word})(?: for (\\d+(?:\\.\\d+)?) minutes)?$`));
+ if(!m){const n=t.match(new RegExp(`^(?:log|record|add|did) (?:a )?(\\d+(?:\\.\\d+)?)[ -]minutes? (${word})$`));if(n)return {type:'log_activity',activity:moves[n[2]],minutes:Number(n[1])}}
  return m&&(m[1]??m[3])?{type:'log_activity',activity:moves[m[2]],minutes:Number(m[1]??m[3])}:null;
 }
 export function parseCommand(text:string):VoiceTool {
