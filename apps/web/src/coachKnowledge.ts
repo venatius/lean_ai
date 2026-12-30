@@ -154,12 +154,13 @@ function dailyNeed(t:string,data:CoachData):string|null{
  return `Your daily targets are about ${Math.round(n.kcal)} kcal, ${Math.round(n.protein)} g protein, ${Math.round(n.carbs)} g carbs and ${Math.round(n.fat)} g fat, based on your profile and goal. ${coachAnswer('macros',data)}`;
 }
 /** "I ran 5 km yesterday" is a run, and the day is yesterday. Only days that have already happened count. */
-export function dayInText(text:string,at=new Date()):{text:string;date?:string}{
+export function dayInText(text:string,at=new Date()):{text:string;date?:string;meal?:string}{
  const part='(?: (?:morning|afternoon|evening|night|at lunch))?',found=text.match(new RegExp(`(?:^|,? )(?:(?:the )?(day before yesterday)|(yesterday)|(last night)|(a|one|two|three|four|five|six|[1-9]) days? ago|(?:on |last |on last )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday))${part}(?=[ ,.!]|$)`,'i'));
  if(!found)return {text};
  const [phrase,twoDays,,,ago,named]=found,words=['','a','two','three','four','five','six'];
  const back=twoDays?2:ago?Number(ago)||Math.max(1,words.indexOf(ago.toLowerCase())):named?(at.getDay()-weekdays.indexOf(named.toLowerCase())+7)%7||7:1;
- return {text:text.replace(phrase,'').replace(/^[ ,]+|[ .!]+$/g,''),date:shiftDay(dayKey(at),-back)};
+ const meal=/morning/i.test(phrase)?'breakfast':/lunch/i.test(phrase)?'lunch':/night|evening/i.test(phrase)?'dinner':undefined;
+ return {text:text.replace(phrase,'').replace(/^[ ,]+|[ .!]+$/g,''),date:shiftDay(dayKey(at),-back),meal};
 }
 /** "Chicken breast for lunch" is chicken breast, and the meal is lunch. */
 export function mealInName(full:string):{name:string;meal?:'Breakfast'|'Lunch'|'Dinner'|'Snack'}{
@@ -188,6 +189,8 @@ export function clarify(text:string,{snapshot:s}:Pick<CoachData,'snapshot'>):str
  if(litres&&Number(litres[1])>3)return `${litres[1]} litres at once is far more than is safe to drink. Was that the right amount?`;
  const {name,meal}=mealInName(t),typed=name.match(/^(?:i(?:'ve)? )?(?:just )?(?:ate|had|eaten) (?:some |a bit of )?(.+)$/)?.[1];if(!typed)return null;
  const parts=typed.split(/ *(?:,| and | with | plus |&) */).filter(Boolean);if(!parts.length||parts.length>4)return null;
+ const many=parts.map(x=>splitQuantity(x)).find(x=>(x.count??0)>20&&lookup(x.name,[...typicalFoods,...s.products]).products.length);
+ if(many)return `${many.count} ${many.name} is a lot for one entry. Was that the right amount?`;
  const said=parts.map(x=>{const quantity=splitQuantity(x.replace(/^some /,'')),{products,guess}=lookup(quantity.name,[...typicalFoods,...s.products]);if(!products[0]||guess)return null;const servings=servingsFor(products[0]);return `${Math.round(typedGrams(products[0],quantity)??(servings[1]??servings[0]).grams)} g ${quantity.name}`});
  return said.every(Boolean)?`How much did you have? Tell me the amounts, such as “I had ${said.join(' and ')}${meal?` for ${meal.toLowerCase()}`:''}”, and I will prepare it to log.`:null;
 }

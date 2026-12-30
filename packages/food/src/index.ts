@@ -47,7 +47,7 @@ export function splitQuantity(query:string):Quantity{
 }
 const spoons:Record<string,number>={tbsp:15,tsp:5,glass:250};
 /** One piece, for foods whose everyday serving is a handful, a cup or a bag. */
-const pieces:Record<string,number>={almonds:1.2,cashews:1.6,walnuts:4,mixed_nuts:1.5,peanuts:.8,raisins:.5,strawberries:12,grapes:5,berries:1.5,cherries:8,fries:5,crisps:2,mushrooms:18,tomato:120,peppers:120,prawns:12,lettuce:10,popcorn:.1,pineapple:80,watermelon:285};
+const pieces:Record<string,number>={black_coffee:240,latte:240,cappuccino:240,almonds:1.2,cashews:1.6,walnuts:4,mixed_nuts:1.5,peanuts:.8,raisins:.5,strawberries:12,grapes:5,berries:1.5,cherries:8,fries:5,crisps:2,mushrooms:18,tomato:120,peppers:120,prawns:12,lettuce:10,popcorn:.1,pineapple:80,watermelon:285};
 /** A level cup, where the serving list uses bowls instead. */
 const cups:Record<string,number>={oats:80,granola:110,cornflakes:30,muesli:85,almonds:140,cashews:135,walnuts:100,peanuts:145,mixed_nuts:140,raisins:145,popcorn:8,greens:30,lettuce:36,salad:50,yogurt:245,plain_yogurt:245,latte:240,cappuccino:240,lassi:240,black_coffee:240,cola:240,protein_shake:240,sugar:200};
 /** Grams for a typed amount, from the food's own servings where they exist. Undefined when nothing was typed. */

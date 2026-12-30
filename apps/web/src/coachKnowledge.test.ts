@@ -68,7 +68,7 @@ it('logs food said the natural way, with the meal or time on the end',()=>{
 });
 it('takes the day out of a sentence before logging it',()=>{
  const at=new Date('2026-12-29T18:00:00');
- for(const [text,rest,date] of [['I ate 200g chicken breast yesterday','I ate 200g chicken breast','2026-12-28'],['I ran 5 km in 30 minutes yesterday morning.','I ran 5 km in 30 minutes','2026-12-28'],['yesterday I ate 2 eggs','I ate 2 eggs','2026-12-28'],['I played padel for an hour on Sunday','I played padel for an hour','2026-12-27'],['I swam for 20 minutes on tuesday','I swam for 20 minutes','2026-12-22']])expect(dayInText(text,at)).toEqual({text:rest,date});
+ for(const [text,rest,date] of [['I ate 200g chicken breast yesterday','I ate 200g chicken breast','2026-12-28'],['I ran 5 km in 30 minutes yesterday morning.','I ran 5 km in 30 minutes','2026-12-28'],['yesterday I ate 2 eggs','I ate 2 eggs','2026-12-28'],['I played padel for an hour on Sunday','I played padel for an hour','2026-12-27'],['I swam for 20 minutes on tuesday','I swam for 20 minutes','2026-12-22']])expect(dayInText(text,at)).toMatchObject({text:rest,date});
  for(const text of ['I ate 2 eggs','I run on sundays','what is planned tomorrow'])expect(dayInText(text,at).date).toBeUndefined();
 });
 it('understands everyday ways of saying what was done or eaten',()=>{
@@ -79,9 +79,9 @@ it('understands everyday ways of saying what was done or eaten',()=>{
 });
 it('understands the ways people really say it',()=>{
  const at=new Date('2026-12-30T18:00:00');
- expect(dayInText('had 3 eggs yesterday morning for breakfast',at)).toEqual({text:'had 3 eggs for breakfast',date:'2026-12-29'});
- expect(dayInText('cycled 18 km in 50 minutes two days ago',at)).toEqual({text:'cycled 18 km in 50 minutes',date:'2026-12-28'});
- expect(dayInText('I swam the day before yesterday for 20 minutes',at)).toEqual({text:'I swam for 20 minutes',date:'2026-12-28'});
+ expect(dayInText('had 3 eggs yesterday morning for breakfast',at)).toMatchObject({text:'had 3 eggs for breakfast',date:'2026-12-29'});
+ expect(dayInText('cycled 18 km in 50 minutes two days ago',at)).toMatchObject({text:'cycled 18 km in 50 minutes',date:'2026-12-28'});
+ expect(dayInText('I swam the day before yesterday for 20 minutes',at)).toMatchObject({text:'I swam for 20 minutes',date:'2026-12-28'});
  for(const [text,activity,minutes,distanceKm] of [['ran 6.5k in 38 min','run',38,6.5],['cycled 18 km in 50 minutes','cycle',50,18],['I swam 1200 m in 35 minutes','swim',35,1.2],['swam 800m in 20 min','swim',20,.8]])expect(parseCommand(text as string),text as string).toMatchObject({type:'log_activity',activity,minutes,distanceKm});
  const said=(text:string)=>foodCommands(text,{snapshot:structuredClone(emptySnapshot)});
  expect(said('ate 60g oats and 2 bananas')).toMatchObject([{grams:60,name:'oats'},{type:'log_food',name:'bananas'}]);
@@ -112,4 +112,13 @@ it('understands everyday phrases and asks for a missing amount',()=>{
  expect(clarify('I had chicken and rice for lunch',data)).toContain('g chicken and 160 g rice for lunch');
  expect(clarify('log 20 litres water',data)).toContain('at once');
  for(const other of ['I had a bad day','I had a great workout','what should I eat'])expect(clarify(other,data),other).toBeNull();
+});
+it('takes the time of day as when, not as part of the run or the food',()=>{
+ for(const when of ['this morning','this afternoon','tonight','today'])expect(parseCommand(`ran 9 km in 51 min ${when}`),when).toMatchObject({type:'log_activity',activity:'run',minutes:51,distanceKm:9});
+ expect(parseCommand('this morning I swam for 40 minutes')).toMatchObject({activity:'swim',minutes:40});
+ expect(parseCommand('biked 20 km in 55 minutes')).toMatchObject({activity:'cycle',distanceKm:20});
+ expect(parseCommand('what should I do today')).toMatchObject({type:'read',subject:'plan'});
+ expect(dayInText('I had 2 slices of toast last night')).toMatchObject({text:'I had 2 slices of toast',meal:'dinner'});
+ const data={snapshot:structuredClone(emptySnapshot)};
+ expect(foodCommands('drank 3 coffees',data)).toHaveLength(1);expect(clarify('ate 80 bananas',data)).toContain('80 bananas is a lot');
 });
