@@ -103,7 +103,7 @@ function sameExerciseLogs(exercise:Exercise,logs:SetLog[]):SetLog[] {
 export function suggestProgression(exercise:Exercise,logs:SetLog[],equipment:EquipmentProfile) {
  const ex=ExerciseSchema.parse(exercise), gear=EquipmentProfileSchema.parse(equipment);
  if(!isFeasible(ex,gear)) throw new Error('Exercise unavailable in active inventory');
- const own=sameExerciseLogs(ex,logs.map(log=>SetLogSchema.parse(log)));
+ const own=sameExerciseLogs(ex,logs.filter(log=>log.exerciseId===ex.id).map(log=>SetLogSchema.parse(log)));
  const newest=own[0];
  const session=newest?own.filter(log=>log.workoutId===newest.workoutId):[];
  const last=newest?{...newest,reps:Math.min(...session.map(log=>log.reps)),rpe:Math.max(...session.map(log=>log.rpe))}:undefined;

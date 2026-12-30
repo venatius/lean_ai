@@ -24,7 +24,8 @@ export const avatar:AvatarAPI = {
   if(!Number.isFinite(now.getTime())) throw new RangeError('Invalid current date');
   const catalog=new Map(exercises.map(raw=>{const ex=ExerciseSchema.parse(raw);return [ex.id,ex] as const;}));
   if(catalog.size!==exercises.length) throw new Error('Duplicate exercise IDs');
-  const validated=logs.map(raw=>SetLogSchema.parse(raw));
+  // Nothing older than two weeks can change this week's sets or recovery, so years of history cost nothing.
+  const since=now.getTime()-14*24*HOUR,validated=logs.filter(raw=>!(Date.parse(raw.occurredAt)<since)).map(raw=>SetLogSchema.parse(raw));
   const ids=new Set<string>();
   const week=new Date(now);week.setHours(0,0,0,0);week.setDate(week.getDate()-((week.getDay()+6)%7));
   const contributions = Object.fromEntries(MUSCLES.map(m=>[m,[] as {dose:number;age:number}[]])) as Record<Muscle,{dose:number;age:number}[]>;
