@@ -26,6 +26,13 @@ export async function readSnapshot(data:DataAPI):Promise<Snapshot>{
  const [profiles,equipment,settings,plans,sets,foods,weights,readiness,exercises,water,sessions,cardio,savedMeals,chats,corrections]=results;
  return {profiles,equipment,settings:settings[0]?currentSettings(settings[0] as Settings):structuredClone(DEFAULT_SETTINGS),plans,sets,foods,weights,readiness,exercises,water,sessions,cardio,savedMeals,chats,corrections,products,photos} as Snapshot;
 }
+/** Reads one kind again after a save, and leaves every other list as it was. */
+export async function readKind(data:DataAPI,kind:RecordKind):Promise<(snapshot:Snapshot)=>Snapshot>{
+ const rows=await data.list(kind),key=listOf[kind];
+ if(kind==='settings')return s=>({...s,settings:rows[0]?currentSettings(rows[0] as Settings):structuredClone(DEFAULT_SETTINGS)});
+ return s=>key?{...s,[key]:rows}:s;
+}
+const listOf:Partial<Record<RecordKind,keyof Snapshot>>={profile:'profiles',equipment:'equipment',plan:'plans',set:'sets',food:'foods',weight:'weights',readiness:'readiness',exercise:'exercises',water:'water',workout:'sessions',cardio:'cardio',saved_meal:'savedMeals',chat:'chats',correction:'corrections'};
 export const uid=()=>crypto.randomUUID();
 export const now=()=>new Date().toISOString();
 export function dayKey(date:string|Date=new Date()):string{const d=new Date(date);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}

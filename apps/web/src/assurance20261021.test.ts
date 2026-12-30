@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { createData } from '@lean/data';
 import { workout } from '@lean/workout';
 import type { LeanRecord, Profile } from '@lean/shared';
-import { emptySnapshot, readSnapshot } from './model';
+import { emptySnapshot, readKind, readSnapshot } from './model';
 import { personalCoachContext, serializeCoachContext } from './personalCoach';
 
 const at = new Date('2026-10-21T12:00:00.000Z');
@@ -55,4 +55,12 @@ it('selects chronological saved observations, excludes future logs and keeps an 
  expect(context.coverage).toContain('absent logs are not zero');
  expect(context.unknowns).toContain('No separate model trained for this account');
  expect(context.currentPlan).toBeNull();
+});
+it('updates only the list that was saved and keeps the rest', async () => {
+  const lists: Record<string, unknown[]> = { water: [{ id: 'w', ml: 250 }], settings: [] }, asked: string[] = [];
+  const data = { list: async (kind: string) => { asked.push(kind); return lists[kind] ?? []; } } as never;
+  const before = { ...structuredClone(emptySnapshot), foods: [{ id: 'f' }] as never };
+  const after = (await readKind(data, 'water'))(before);
+  expect(after.water).toEqual(lists.water); expect(after.foods).toBe(before.foods); expect(asked).toEqual(['water']);
+  expect((await readKind(data, 'settings'))(before).settings).toEqual(emptySnapshot.settings);
 });

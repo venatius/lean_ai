@@ -6,6 +6,7 @@ import { csvCell, project } from './revisions';
 import { createSyncTransport } from './sync';
 import { blobBase64, blobHash, ChunkPayloadSchema, decodePhoto, photoJob, PhotoPayloadSchema } from './photos';
 import { LeanDB } from './database';
+import Dexie from 'dexie';
 import { errorMessage, validatePayload } from './validation';
 import { authCode, googleAuthorizeUrl } from './auth';
 export { AuxiliaryPayloadSchemas } from './validation';
@@ -161,11 +162,14 @@ export function createData(options: { url?: string; publishableKey?: string; dat
 
   async function current(): Promise<string> { if (closed) throw new Error('Data service is closed.'); await ready; await authTransition; return owner; }
 
+  /** One kind straight from the index, so a long history never slows down the other lists. */
+  const ofKind = (id: string, kind: RecordKind): Promise<LeanRecord[]> =>
+    db.records.where('[ownerId+kind+entityId]').between([id, kind, Dexie.minKey], [id, kind, Dexie.maxKey]).toArray();
+
   async function revisions(kind?: RecordKind): Promise<LeanRecord[]> {
     try {
       const id = await current();
-      const all = await db.records.where('ownerId').equals(id).toArray();
-      return kind ? all.filter(record => record.kind === kind) : all;
+      return await (kind ? ofKind(id, kind) : db.records.where('ownerId').equals(id).toArray());
     } catch (error) {
       updateStatus({ state: 'error', message: `Local read failed: ${errorMessage(error)}` });
       throw error;
@@ -186,9 +190,10 @@ export function createData(options: { url?: string; publishableKey?: string; dat
     return record;
   }
 
-  async function saved(id: string): Promise<void> {
+  /** `added` revisions were just written, so the pending total moves by that much without recounting the history. */
+  async function saved(id: string, added?: number): Promise<void> {
     if (owner !== id) return;
-    updateStatus({ state: id === GUEST ? (client ? 'signed_out' : 'local') : 'offline', pending: await countPending(),
+    updateStatus({ state: id === GUEST ? (client ? 'signed_out' : 'local') : 'offline', pending: added === undefined ? await countPending() : status.pending + added,
       message: id === GUEST ? 'Saved locally as guest.' : 'Saved locally; pending sync.' });
     scheduleSync();
   }
@@ -200,7 +205,7 @@ export function createData(options: { url?: string; publishableKey?: string; dat
       await db.transaction('rw', db.records, async () => {
         await appendRevision(id, kind, entityId, payload, deleted);
       });
-      await saved(id);
+      await saved(id, 1);
     } catch (error) {
       updateStatus({ state: 'error', message: `Local save failed: ${errorMessage(error)}` });
       throw error;
@@ -262,7 +267,7 @@ export function createData(options: { url?: string; publishableKey?: string; dat
 
   function projected(records: LeanRecord[]): LeanRecord[] {
     const groups = new Map<string, LeanRecord[]>();
-    for (const record of records) groups.set(record.entityId, [...(groups.get(record.entityId) ?? []), record]);
+    for (const record of records) { const group = groups.get(record.entityId); if (group) group.push(record); else groups.set(record.entityId, [record]); }
     return [...groups.values()].map(group => project(group).winner).filter((record): record is LeanRecord => !!record && !record.deleted);
   }
 
@@ -518,7 +523,7 @@ export function createData(options: { url?: string; publishableKey?: string; dat
       if(expectedScope!==undefined && expectedScope!==id) throw new Error('Account changed during photo analysis.');
       try {
         const warnings:string[]=[];
-        const jobs=await photosFor(id, await db.records.where('ownerId').equals(id).toArray(),message=>warnings.push(message));
+        const jobs=await photosFor(id, await ofKind(id, 'photo'),message=>warnings.push(message));
         if (!stillCurrent()) throw new Error('Account changed during photo analysis.');
         if(warnings.length){const message=warnings.join(' ');if(status.message!==message)updateStatus({message});}
         return jobs;
