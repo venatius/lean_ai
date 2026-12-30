@@ -3,6 +3,7 @@ import { SetLogSchema, type Exercise, type SetLog } from '@lean/shared';
 import { useApp } from './store';
 import { AsyncForm, Field, Modal, num } from './ui';
 import { isGeneratedPlan, nextPlan, sessionsDone } from './sessionFlow';
+import { now } from './model';
 import { readableTitle } from './WorkoutInsights';
 
 export const setText=(x:SetLog)=>`${x.weightKg>0?`${x.weightKg} kg × `:''}${x.durationSeconds?`${x.durationSeconds} s`:`${x.reps} reps`} · RPE ${x.rpe}${x.warmup?' · warm-up':''}`;
@@ -29,7 +30,9 @@ export function PastWorkout({id,exercises,onClose}:{id:string;exercises:Exercise
   setBusy(true);
   const before=a.plan,sets=[...logs];
   // Sets first, so a failure half way never leaves sets without their workout.
-  try{for(const x of logs)await a.data.remove('set',x.id,a.scope);await a.data.remove('workout',id,a.scope);if(!session!.endedAt)a.timer.stop();if(rewind)await a.save('plan',nextPlan(a.workout,a.profile,a.equipment,{...a.snapshot,sets:a.snapshot.sets.filter(x=>x.workoutId!==id)},sessionsDone(finished.filter(x=>x.id!==id),a.profile.daysPerWeek)));await a.refresh();a.notify('Workout deleted.',async()=>{await a.save('workout',session!);for(const x of sets)await a.save('set',x);if(rewind&&before)await a.save('plan',before);a.notify('Put back.')});onClose()}catch{await a.refresh();a.notify('The workout could not be fully deleted. Try again.')}finally{setBusy(false)}
+  try{for(const x of logs)await a.data.remove('set',x.id,a.scope);await a.data.remove('workout',id,a.scope);if(!session!.endedAt)a.timer.stop();if(rewind)await a.save('plan',nextPlan(a.workout,a.profile,a.equipment,{...a.snapshot,sets:a.snapshot.sets.filter(x=>x.workoutId!==id)},sessionsDone(finished.filter(x=>x.id!==id),a.profile.daysPerWeek)));await a.refresh();a.notify('Workout deleted.',async()=>{a.notify('Putting it back…');await a.data.save('workout',id,session!,a.scope);for(const x of sets)await a.data.save('set',x.id,x,a.scope);
+   // The newest plan is the current one, so the restored plan has to be newer than the one that replaced it.
+   if(rewind&&before)await a.data.save('plan',before.id,{...before,createdAt:now()},a.scope);await a.refresh();a.notify('Put back.')});onClose()}catch{await a.refresh();a.notify('The workout could not be fully deleted. Try again.')}finally{setBusy(false)}
  }
  if(log)return <Modal key={log.id} title={find(log.exerciseId)?.name??'Edit set'} onClose={()=>setEditing(null)}><SetEditor log={log} exercise={find(log.exerciseId)} onDone={()=>setEditing(null)} onRemoved={()=>setRemoved(log)}/></Modal>;
  return <Modal key="workout" title={readableTitle(session.name)} onClose={onClose}><p className="muted">{new Date(session.startedAt).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}. Tap a set to fix it.</p>
