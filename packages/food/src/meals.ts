@@ -127,11 +127,11 @@ function random(seed:string){let h=2166136261;for(const c of seed)h=Math.imul(h^
  * Deterministic for a seed, so it works offline and never needs an AI provider.
  * Locked meals keep their portions; the others are chosen and scaled around them.
  */
-export function planMeals(target:{kcal:number;protein:number},slots:Meal[],preferences:MealPreferences,seed:string,options:{locked?:(PlannedMeal|null)[];recent?:string[];exclude?:string}={}):PlannedMeal[] {
+export function planMeals(target:{kcal:number;protein:number},slots:Meal[],preferences:MealPreferences,seed:string,options:{locked?:(PlannedMeal|null)[];recent?:string[];exclude?:string;keep?:string[]}={}):PlannedMeal[] {
  const pool=allowedRecipes(preferences),locked=options.locked??[],next=random(seed),recent=new Set(options.recent??[]);
  const fixed=sumNutrients(locked.filter((x):x is PlannedMeal=>!!x).map(plannedNutrients));
  const need={kcal:Math.max(0,target.kcal-fixed.kcal),protein:Math.max(0,target.protein-fixed.protein)};
- const choices=slots.map((meal,i)=>locked[i]?[]:pool.filter(x=>x.meals.includes(meal)&&x.id!==options.exclude));
+ const choices=slots.map((meal,i)=>locked[i]?[]:(()=>{const fits=pool.filter(x=>x.meals.includes(meal)&&x.id!==options.exclude),same=fits.filter(x=>x.id===options.keep?.[i]);return same.length?same:fits})());
  if(choices.some((x,i)=>!locked[i]&&!x.length))return [];
  let best:{score:number;meals:PlannedMeal[]}|null=null;
  for(let attempt=0;attempt<140;attempt++){

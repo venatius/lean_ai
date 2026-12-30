@@ -74,7 +74,7 @@ export function consistentWeeks(s:WeekLogs,settings:Settings,profile:Profile,at=
  return count;
 }
 export const mealPlanId=(date:string)=>`mealplan:${date}`;
-export type MealPlan=SavedMeal&{plan:PlannedMeal[]};
+export type MealPlan=SavedMeal&{plan:PlannedMeal[];target?:{kcal:number;protein:number}};
 export const isMealPlan=(x:SavedMeal):x is MealPlan=>x.id.startsWith('mealplan:');
 export const mealPlanFor=(rows:SavedMeal[],date=dayKey())=>rows.filter(isMealPlan).find(x=>x.id===mealPlanId(date));
 export const shiftDay=(date:string,days:number)=>{const d=new Date(`${date}T12:00`);d.setDate(d.getDate()+days);return dayKey(d)};
