@@ -74,3 +74,9 @@ it('refuses an impossible distance and never trains towards one already saved',(
  expect(activityProblem('run',1,400)).toContain('too fast');expect(activityProblem('run',30,6)).toBeNull();expect(activityProblem('padel',60)).toBeNull();
  expect(nextActivity('run',[{type:'run',minutes:1,distanceKm:400,effort:5,occurredAt:ago(1)}],at).distanceKm).toBeUndefined();
 });
+it('puts a chest press and a pull in every full-body day',()=>{
+ for(const limitations of ['','Knee: avoid squats and lunges'])for(const equipment of defaultEquipment)for(const sessionMinutes of [45,60,75])for(const restSeconds of [60,90])for(const dayIndex of [0,1,2]){
+  const plan=generatePlan({...profile,daysPerWeek:3,sessionMinutes,limitations},equipment,{dayIndex,...({restSeconds} as object)}),patterns=plan.exercises.map(x=>exercises.find(e=>e.id===x.exerciseId)!.pattern);
+  expect(patterns,`${equipment.id} ${sessionMinutes} ${dayIndex}`).toContain('horizontal_push');expect(patterns.some(x=>x==='horizontal_pull'||x==='vertical_pull')).toBe(true);
+ }
+});

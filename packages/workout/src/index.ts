@@ -132,7 +132,7 @@ export function suggestProgression(exercise:Exercise,logs:SetLog[],equipment:Equ
 }
 
 const rotation:Record<'full_body'|'upper_lower'|'ppl',Pattern[][]>={
- full_body:[['squat','horizontal_push','horizontal_pull','hinge','vertical_pull','core','calf_raise'],['lunge','vertical_push','vertical_pull','knee_flexion','horizontal_push','core','calf_raise']],
+ full_body:[['squat','horizontal_push','horizontal_pull','hinge','vertical_pull','core','calf_raise'],['lunge','vertical_push','vertical_pull','knee_flexion','horizontal_push','horizontal_pull','core','calf_raise']],
  upper_lower:[['horizontal_push','horizontal_pull','vertical_push','vertical_pull','elbow_flexion','elbow_extension','shoulder_abduction'],['squat','hinge','lunge','knee_flexion','knee_extension','calf_raise','core']],
  ppl:[['horizontal_push','vertical_push','elbow_extension','shoulder_abduction'],['horizontal_pull','vertical_pull','elbow_flexion','core'],['squat','hinge','lunge','knee_flexion','calf_raise']],
 };
@@ -205,7 +205,8 @@ function weeklySchedule(profile:Profile,gear:EquipmentProfile,history:SetLog[],t
   // Fit a useful number of movements before allocating sets. Main split patterns
   // retain priority; rotate accessories toward muscles not yet covered this week.
   const maxMovements=Math.max(1,Math.floor((profile.sessionMinutes-5)/Math.max(5,7*(restFor('core',tuning)+45)/135)));
-  const main=selected.slice(0,Math.min(4,maxMovements));
+  // Full-body days keep a fifth, so a chest press or a row is never dropped for a small lift.
+  const main=selected.slice(0,Math.min(kind==='full_body'?5:4,maxMovements));
   for(const ex of main)for(const muscle of ex.primaryMuscles)covered.add(muscle);
   const remaining=selected.filter(ex=>!main.includes(ex));
   while(main.length<maxMovements&&remaining.length){
