@@ -3,7 +3,7 @@ import { parseCommand } from '@lean/ai';
 import { DEFAULT_PREFERENCES } from '@lean/workout';
 import { SettingsSchema, type Profile, type Settings } from '@lean/shared';
 import { activityType, consistentWeeks, planTuning, weekProgress, weekView } from './planTools';
-import { isPartial, sessionsDone } from './sessionFlow';
+import { carryOn, isPartial, sessionsDone, unfinished } from './sessionFlow';
 const at=new Date('2026-12-23T12:00:00'),day=(n:number)=>new Date(at.getTime()-n*86400000).toISOString();
 const profile={daysPerWeek:3,sessionMinutes:60} as Profile;
 const settings={trainingPreferences:{...DEFAULT_PREFERENCES,mobilityDays:1,activities:[{type:'run',perWeek:1}]}} as unknown as Settings;
@@ -62,4 +62,12 @@ it('leaves the week open after a partly done session',()=>{
  expect(weekView({settings,sessions:[part],cardio:[]},profile,at).flatMap(d=>d.items).filter(x=>x.item.kind==='strength'&&x.done)).toHaveLength(0);
  expect(isPartial(1,21)).toBe(true);expect(isPartial(11,21)).toBe(false);expect(isPartial(3)).toBe(false);
  expect(sessionsDone([{id:'a',name:'',planId:'plan-HOME-1-0',startedAt:day(1),endedAt:day(1)},{id:'b',name:'',planId:'plan-HOME-1-1',startedAt:day(0),endedAt:day(0),partial:true}],3)).toBe(1);
+});
+it('offers to carry on a partly done workout for a week, at the same place',async()=>{
+ const at=new Date(),ago=(days:number)=>new Date(at.getTime()-days*864e5).toISOString(),part=(days:number)=>({id:'p',name:'Upper',planId:'plan-HOME-1-0',startedAt:ago(days),endedAt:ago(days),partial:true}),plans=[{id:'plan-HOME-1-0',equipmentId:'HOME'}] as never;
+ expect(unfinished({sessions:[part(2)],plans},'HOME')?.id).toBe('p');
+ expect(unfinished({sessions:[part(8)],plans},'HOME')).toBeUndefined();expect(unfinished({sessions:[part(2)],plans},'GYM')).toBeUndefined();
+ expect(unfinished({sessions:[part(2),{id:'n',name:'Upper',planId:'plan-HOME-1-0',startedAt:ago(1),endedAt:ago(1)}],plans},'HOME')).toBeUndefined();
+ const saved:object[]=[];await carryOn({save:async(_:string,x:object)=>{saved.push(x)}} as never,part(2));
+ expect(saved[0]).toMatchObject({id:'p'});expect(saved[0]).not.toHaveProperty('endedAt');expect(saved[0]).not.toHaveProperty('partial');expect((saved[0] as {startedAt:string}).startedAt>ago(1)).toBe(true);
 });

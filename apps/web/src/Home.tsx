@@ -12,7 +12,7 @@ import { now, progress, today, uid, type Water } from './model';
 import { TodayPlan } from './TodayPlan';
 import { estimatedSessionMinutes } from './planValidation';
 import { consistentWeeks, weekView } from './planTools';
-import { startSession, trainedToday } from './sessionFlow';
+import { carryOn, startSession, trainedToday, unfinished } from './sessionFlow';
 
 type Navigate=(page:string,view?:string)=>void;
 const greeting=(hour=new Date().getHours())=>hour<5?'Up late':hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
@@ -29,9 +29,9 @@ function TodayCard({navigate}:{navigate:Navigate}){
  const count=(id:string)=>s.sets.filter(x=>x.workoutId===id&&!x.warmup).length;
  if(active)return <Card className="hero-card"><p className="hero-label">In progress</p><h2>{readableTitle(active.name)}</h2><p>{setCount(count(active.id))} logged so far</p><button className="primary full" onClick={()=>navigate('workout')}><Play size={18}/>Resume workout</button></Card>;
  if(!plan)return <Card className="hero-card"><p className="hero-label">Today</p><h2>Your next session</h2><p>Built around your equipment and energy.</p>{openPlan}</Card>;
- const open=finished.find(x=>x.partial&&s.plans.some(p=>p.id===x.planId));
- async function carryOn(){if(!open||busy)return;setBusy(true);try{const {endedAt:_,partial:__,...rest}=open;await a.save('workout',rest);navigate('workout')}catch{a.notify('The workout could not be reopened. Try again.')}finally{setBusy(false)}}
- if(open&&!finished.some(x=>!x.partial))return <Card className="hero-card"><p className="hero-label">Partly done today</p><h2>{readableTitle(open.name)}</h2><p>{setCount(count(open.id))} logged. Carry on where you stopped, or leave it for another day this week.</p><div className="hero-actions"><button className="primary full" disabled={busy} onClick={()=>void carryOn()}><Play size={18}/>Carry on</button>{openPlan}</div></Card>;
+ const open=unfinished(s,a.equipment.id);
+ async function resume(){if(!open||busy)return;setBusy(true);try{await carryOn(a,open);navigate('workout')}catch{a.notify('The workout could not be reopened. Try again.')}finally{setBusy(false)}}
+ if(open)return <Card className="hero-card"><p className="hero-label">{today(open.startedAt)?'Partly done today':`Partly done on ${new Date(open.startedAt).toLocaleDateString(undefined,{weekday:'long'})}`}</p><h2>{readableTitle(open.name)}</h2><p>{setCount(count(open.id))} logged. Carry on where you stopped, whenever it suits you this week.</p><div className="hero-actions"><button className="primary full" disabled={busy} onClick={()=>void resume()}><Play size={18}/>Carry on</button>{openPlan}</div></Card>;
  if(finished.length)return <Card className="hero-card"><p className="hero-label"><Check size={16} aria-hidden="true"/>Trained today</p><h2>{readableTitle(finished.at(-1)!.name)} done</h2><p>{setCount(finished.reduce((n,x)=>n+count(x.id),0))} logged. Next: {title}, {when}.</p>{openPlan}</Card>;
  if(!due)return <Card className="hero-card"><p className="hero-label">Today</p><h2>Rest day</h2><p>Next: {title}, {when}. An easy walk or some mobility is plenty.</p>{openPlan}</Card>;
  return <Card className="hero-card"><p className="hero-label">Today’s workout</p><h2>{title}</h2><p>{meta}</p><div className="hero-actions">{startButton}{openPlan}</div></Card>;
@@ -55,7 +55,7 @@ function QuickLog({navigate}:{navigate:Navigate}){
  return <section className="quick-log" aria-label="Quick log">
   <button onClick={()=>navigate('food')}><Utensils size={20}/><span>Food</span></button>
   <button disabled={busy} onClick={()=>void water()}><Droplets size={20}/><span>Water<small>+250 ml</small></span></button>
-  <button onClick={()=>setWeighing(true)}><Scale size={20}/><span>Weight<small>{lastWeight?`${lastWeight.weightKg} kg${days>0?` · ${days}d ago`:''}`:'First one'}</small></span></button>
+  <button onClick={()=>setWeighing(true)}><Scale size={20}/><span>Weight<small>{lastWeight?days>6?`${days} days ago`:`${lastWeight.weightKg} kg`:'First one'}</small></span></button>
   <button onClick={()=>navigate('workout','week')}><Activity size={20}/><span>Activity</span></button>
   {weighing&&<Modal title="Log your weight" onClose={()=>setWeighing(false)}><WeightForm onDone={()=>setWeighing(false)}/></Modal>}
  </section>;

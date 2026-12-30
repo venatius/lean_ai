@@ -54,4 +54,14 @@ export function nextUnfinished(plan:WorkoutPlan,sets:SetLog[],sessionId:string,f
 }
 /** Half of the planned sets is enough to count as the session. A plan with no sets counts whatever was done. */
 export const isPartial=(working:number,planned=0)=>planned>0&&working*2<planned;
+/** The last workout, when it was left partly done within the past week and its plan still suits this place. */
+export function unfinished(s:Pick<Snapshot,'sessions'|'plans'>,place:string,at=new Date()):Session|undefined {
+ if(s.sessions.some(x=>!x.endedAt))return undefined;
+ const last=[...s.sessions].sort((x,y)=>y.startedAt.localeCompare(x.startedAt))[0];
+ return last?.partial&&at.getTime()-Date.parse(last.startedAt)<7*864e5&&s.plans.some(p=>p.id===last.planId&&p.equipmentId===place)?last:undefined;
+}
+/** Opens it again with its sets. On a later day it becomes that day's workout, because that is when it gets finished. */
+export async function carryOn(a:Saver,{endedAt:_ended,partial:_partial,...session}:Session):Promise<void> {
+ await a.save('workout',{...session,startedAt:today(session.startedAt)?session.startedAt:now()});
+}
 export const trainedToday=(s:Pick<Snapshot,'sessions'>)=>s.sessions.filter(x=>x.endedAt&&dayKey(x.startedAt)===dayKey());
