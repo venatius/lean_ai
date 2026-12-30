@@ -18,7 +18,7 @@ export function nextPlan(workout:WorkoutAPI,profile:Profile,equipment:EquipmentP
 }
 /** How far through the split someone is: one past the last planned session they finished, so deleting an old workout never repeats a day. */
 export function sessionsDone(sessions:Session[],daysPerWeek:number):number {
- const finished=sessions.filter(x=>x.endedAt).sort((x,y)=>y.startedAt.localeCompare(x.startedAt)),at=finished.findIndex(x=>planPlace.test(x.planId??''));
+ const finished=sessions.filter(x=>x.endedAt&&!x.partial).sort((x,y)=>y.startedAt.localeCompare(x.startedAt)),at=finished.findIndex(x=>planPlace.test(x.planId??''));
  if(at<0)return finished.length;
  const [,week,day]=finished[at].planId!.match(planPlace)!;
  return Number(day)<daysPerWeek?(Number(week)-1)*daysPerWeek+Number(day)+1+at:finished.length;
@@ -52,4 +52,6 @@ export function nextUnfinished(plan:WorkoutPlan,sets:SetLog[],sessionId:string,f
  for(let i=0;i<n;i++){const at=(from+i)%n,p=plan.exercises[at];if(workingSets(sets,sessionId,p.exerciseId).length<p.sets)return at}
  return -1;
 }
+/** Half of the planned sets is enough to count as the session. A plan with no sets counts whatever was done. */
+export const isPartial=(working:number,planned=0)=>planned>0&&working*2<planned;
 export const trainedToday=(s:Pick<Snapshot,'sessions'>)=>s.sessions.filter(x=>x.endedAt&&dayKey(x.startedAt)===dayKey());

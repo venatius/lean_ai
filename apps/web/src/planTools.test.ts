@@ -3,6 +3,7 @@ import { parseCommand } from '@lean/ai';
 import { DEFAULT_PREFERENCES } from '@lean/workout';
 import { SettingsSchema, type Profile, type Settings } from '@lean/shared';
 import { activityType, consistentWeeks, planTuning, weekProgress, weekView } from './planTools';
+import { isPartial, sessionsDone } from './sessionFlow';
 const at=new Date('2026-12-23T12:00:00'),day=(n:number)=>new Date(at.getTime()-n*86400000).toISOString();
 const profile={daysPerWeek:3,sessionMinutes:60} as Profile;
 const settings={trainingPreferences:{...DEFAULT_PREFERENCES,mobilityDays:1,activities:[{type:'run',perWeek:1}]}} as unknown as Settings;
@@ -54,4 +55,11 @@ it('only asks a new person for what was still possible in their first week',()=>
  const first=weekProgress({sessions:[],cardio:[]},settings,joined,'2026-12-21');
  expect(first.goal).toBe(week.flatMap(d=>d.items).length);expect(first.goal).toBeLessThan(5);
  expect(weekProgress({sessions:[],cardio:[]},settings,joined,'2026-12-28').goal).toBe(5);
+});
+it('leaves the week open after a partly done session',()=>{
+ const part={...(session(0) as object),partial:true} as never;
+ expect(weekProgress({sessions:[part],cardio:[]},settings,profile,'2026-12-21').done).toBe(0);
+ expect(weekView({settings,sessions:[part],cardio:[]},profile,at).flatMap(d=>d.items).filter(x=>x.item.kind==='strength'&&x.done)).toHaveLength(0);
+ expect(isPartial(1,21)).toBe(true);expect(isPartial(11,21)).toBe(false);expect(isPartial(3)).toBe(false);
+ expect(sessionsDone([{id:'a',name:'',planId:'plan-HOME-1-0',startedAt:day(1),endedAt:day(1)},{id:'b',name:'',planId:'plan-HOME-1-1',startedAt:day(0),endedAt:day(0),partial:true}],3)).toBe(1);
 });

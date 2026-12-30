@@ -30,9 +30,9 @@ export function weekView(s:Pick<Snapshot,'settings'|'sessions'|'cardio'>,profile
  const joined=joinedDay(profile);
  const week:WeekView=buildWeek(profile,preferences).map(day=>{
   const d=new Date(monday);d.setDate(d.getDate()+day.weekday);const date=dayKey(d);
-  const strength=s.sessions.filter((x:Session)=>x.endedAt&&dayKey(x.startedAt)===date).length,moves=s.cardio.filter(x=>dayKey(x.occurredAt)===date).map(activityType);
+  const ended=s.sessions.filter((x:Session)=>x.endedAt&&dayKey(x.startedAt)===date),strength=ended.filter(x=>!x.partial).length,moves=s.cardio.filter(x=>dayKey(x.occurredAt)===date).map(activityType);
   return {date,isToday:date===today,isPast:date<today,items:(date<joined?[]:day.items).map(item=>{
-   if(item.kind==='strength')return {item,done:strength>0,label:'Strength',detail:`up to ${profile.sessionMinutes} min`};
+   if(item.kind==='strength')return {item,done:strength>0,label:'Strength',detail:!strength&&ended.length?'Partly done':`up to ${profile.sessionMinutes} min`};
    if(item.kind==='mobility')return {item,done:moves.includes('mobility'),label:'Mobility',detail:`${preferences.mobilityMinutes} min`};
    return {item,done:moves.includes(item.type),label:activityInfo[item.type].label,detail:amountLabel(nextActivity(item.type,logs,at))};
   })};
@@ -42,7 +42,7 @@ export function weekView(s:Pick<Snapshot,'settings'|'sessions'|'cardio'>,profile
  for(const day of week){
   const extras:WeekView[number]['items']=[];
   const add=(item:WeekItem,label:string,detail:string)=>{if(!day.items.some(x=>same(x.item,item)))extras.push({item,label,detail,done:true})};
-  if(s.sessions.some(x=>x.endedAt&&dayKey(x.startedAt)===day.date))add({kind:'strength',session:0,legs:false},'Strength','Moved here');
+  if(s.sessions.some(x=>x.endedAt&&!x.partial&&dayKey(x.startedAt)===day.date))add({kind:'strength',session:0,legs:false},'Strength','Moved here');
   for(const type of new Set(s.cardio.filter(x=>dayKey(x.occurredAt)===day.date).map(activityType)))if(type==='mobility')add({kind:'mobility'},'Mobility','Extra');else add({kind:'activity',type},activityInfo[type].label,'Logged');
   for(const extra of extras){
    const open=week.filter(d=>d.items.some(x=>!x.done&&same(x.item,extra.item))),slot=open.find(d=>d.isPast)??open.at(-1);
@@ -61,7 +61,7 @@ export function weekProgress(s:WeekLogs,settings:Settings,profile:Profile,week=w
  const goalFor=(usual:number,match:(x:WeekItem)=>boolean)=>left?left.filter(match).length:usual;
  const inWeek=(date:string)=>weekKey(new Date(date))===week;
  const cardio=s.cardio.filter(x=>inWeek(x.occurredAt)).map(activityType);
- const parts=[{label:'Strength',done:s.sessions.filter(x=>x.endedAt&&inWeek(x.startedAt)).length,goal:goalFor(profile.daysPerWeek,x=>x.kind==='strength')},
+ const parts=[{label:'Strength',done:s.sessions.filter(x=>x.endedAt&&!x.partial&&inWeek(x.startedAt)).length,goal:goalFor(profile.daysPerWeek,x=>x.kind==='strength')},
   ...p.activities.map(x=>({label:activityInfo[x.type].label,done:cardio.filter(t=>t===x.type).length,goal:goalFor(x.perWeek,i=>i.kind==='activity'&&i.type===x.type)})),
   {label:'Mobility',done:cardio.filter(t=>t==='mobility').length,goal:goalFor(p.mobilityDays,x=>x.kind==='mobility')}].filter(x=>x.goal>0);
  const goal=parts.reduce((n,x)=>n+x.goal,0),done=parts.reduce((n,x)=>n+Math.min(x.goal,x.done),0);

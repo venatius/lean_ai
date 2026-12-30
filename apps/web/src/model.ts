@@ -2,7 +2,7 @@ import type { BetaDataAPI, DataAPI, WorkoutAPI, FoodAPI, AIAPI, Profile, Equipme
 import { DEFAULT_SETTINGS } from '@lean/shared';
 export type Services = { data:BetaDataAPI; workout:WorkoutAPI; food:FoodAPI; ai:AIAPI };
 export type Water = {id:string;ml:number;occurredAt:string};
-export type Session = {id:string;name:string;planId:string;startedAt:string;endedAt?:string;restEndsAt?:number};
+export type Session = {id:string;name:string;planId:string;startedAt:string;endedAt?:string;restEndsAt?:number;/** Finished with under half of the planned sets, so the week and the split stay open. */partial?:boolean};
 export type Cardio = {id:string;name:string;minutes:number;distanceKm?:number;occurredAt:string;type?:ActivityType|'mobility';effort?:number;routineId?:string};
 export type SavedMeal = {id:string;name:string;entries:FoodEntry[]};
 export type Chat = {id:string;role:'user'|'assistant';text:string;occurredAt:string};
