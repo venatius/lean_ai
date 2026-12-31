@@ -124,7 +124,7 @@ const bodyWords:[RegExp,Muscle[],string][]=[
 ];
 /** "Are my legs ready?" is about one area, so answer for that area. */
 function readyMuscle(t:string,{snapshot:s,workout}:CoachData):string|null{
- if(!/\b(ready|recover\w*|fresh|rested|sore|tired)\b/.test(t))return null;
+ if(!/\b(ready|recover\w*|fresh|rested|sore|tired)\b/.test(t)&&!/^(are|is) my\b.*\b(ok|okay|good|fine)\b/.test(t))return null;
  const match=bodyWords.find(([test])=>test.test(t));if(!match)return null;
  const [,list,name]=match,states=avatar.muscleStates(s.sets.filter(x=>!x.warmup),[...workout.exercises,...s.exercises]).filter(m=>list.includes(m.muscle)),low=Math.round(Math.min(...states.map(m=>m.recoveryPercent)));
  if(!states.some(m=>m.weeklySets>0))return `Nothing logged for your ${name} in the last week, so expect that area to be fresh.`;
@@ -226,18 +226,19 @@ const plainQuestion=(t:string)=>t.replace(/\blog(ged)?\b/g,' ').split(/[^a-z']+/
 function saidTrained(t:string):string|null{
  const said=dayInText(t).text.replace(/^(?:earlier today|earlier|today|this morning|this afternoon|this evening|tonight),? /,'').replace(/,? (?:earlier today|earlier|today|just now|this morning|this afternoon|this evening|tonight)$/,'');
  if(/\b(not|never|didn't|no|almost|nearly)\b/.test(said))return null;
- if(/^(?:i(?:'ve)? )?(?:just )?(?:lifted|lifted weights|did (?:some )?(?:weights|strength)|did (?:a |my )?(?:gym|strength|weights) (?:session|workout)|worked out|went to the gym)(?: for .+)?$/.test(said))return 'Nice work. Log lifting in Workout, set by set, so your next session can build on it. Tap Start workout and enter the sets you did.';
+ if(/^(?:i(?:'ve)? )?(?:just )?(?:lifted|lifted weights|did (?:some )?(?:weights|strength)|did (?:a |my )?(?:gym|strength|weights|legs?|push|pull|chest|back|arms?|upper body|lower body|full body) (?:session|workout|day)|worked out|went to the gym)(?: for .+)?$/.test(said))return 'Nice work. Log lifting in Workout, set by set, so your next session can build on it. Tap Start workout and enter the sets you did.';
  if(!/^(?:i(?:'ve)? )?(?:just )?(?:(?:ran|jogged|swam|cycled|biked|walked|hiked|rowed|rode)(?: (?:about )?[\d.]+ ?(?:km|k|m|met(?:er|re)s|kilomet(?:er|re)s?))?|(?:run|played|went for|did|finished|rode)\b.*(?:\b|\d)(?:run|jog|swim|ride|bike|walk|hike|padel|tennis|football|basketball|cycling|running|swimming))$/.test(said)||/\b(?:\d+ ?)?min(?:ute)?s?\b|hour/.test(said))return null;
  return 'Nice work. How long did it take? Tell me again with the time, such as “I ran 5 km in 30 minutes”, and I will prepare it to log.';
 }
 /** "Can I run tonight?" depends on what is planned and on the muscles it uses. */
 function okToMove(t:string,{snapshot:s,workout,profile,plan}:CoachData):string|null{
  const move=t.match(/^(?:can|could|should|may) i (?:still )?(?:go (?:for )?(?:a )?)?.*\b(run|jog|swim|cycle|bike|ride|walk|hike|row|padel|tennis|football|basketball)\w*\b|^(?:is it|am i) (?:ok|okay|fine|safe|good)\b.*\b(run|jog|swim|cycle|bike|ride|walk|hike|row|padel|tennis|football|basketball)\w*\b/),name=move?.[1]??move?.[2];
- if(!name||!/\b(today|tonight|now|this (?:morning|afternoon|evening))\b/.test(t)||/\b(hurt\w*|pain\w*|injur\w*|sick|ill|fever|swollen)\b/.test(t))return null;
- const arms=name==='swim'||name==='row',area:Muscle[]=arms?['lats','front_delts','side_delts']:['quads','hamstrings','glutes','calves'],low=Math.round(Math.min(...avatar.muscleStates(s.sets.filter(x=>!x.warmup),[...workout.exercises,...s.exercises]).filter(m=>area.includes(m.muscle)).map(m=>m.recoveryPercent)));
- const lifts=plan&&weekView(s,profile).some(d=>(d.isToday||d.isPast)&&d.items.some(x=>x.item.kind==='strength'&&!x.done))?` ${readableTitle(plan.name)} is also due today, so lift first if you do both.`:'';
+ if(!name||!/\b(today|tonight|now|tomorrow|this (?:morning|afternoon|evening))\b/.test(t)||/\b(hurt\w*|pain\w*|injur\w*|sick|ill|fever|swollen)\b/.test(t))return null;
+ const tomorrow=/\btomorrow\b/.test(t),at=new Date(Date.now()+(tomorrow?86400000:0));
+ const arms=name==='swim'||name==='row',area:Muscle[]=arms?['lats','front_delts','side_delts']:['quads','hamstrings','glutes','calves'],low=Math.round(Math.min(...avatar.muscleStates(s.sets.filter(x=>!x.warmup),[...workout.exercises,...s.exercises],at).filter(m=>area.includes(m.muscle)).map(m=>m.recoveryPercent)));
+ const lifts=plan&&weekView(s,profile,at).some(d=>(tomorrow?d.date===dayKey(at):d.isToday||d.isPast)&&d.items.some(x=>x.item.kind==='strength'&&!x.done))?` ${readableTitle(plan.name)} is also due ${tomorrow?'tomorrow':'today'}, so lift first if you do both.`:'';
  const body=arms?'back and shoulders':'legs';
- return `${name==='walk'?'Yes, walking is fine on any day.':low>=66?`Yes. Your ${body} look about ${low}% recovered.`:`You can, but keep it easy. Your ${body} are only about ${low}% recovered.`}${lifts} That is an estimate from your logged sets, so go by how you feel.`;
+ return `${name==='walk'?'Yes, walking is fine on any day.':low>=66?`Yes. Your ${body} ${tomorrow?'should be':'look'} about ${low}% recovered${tomorrow?' by then':''}.`:`You can, but keep it easy. Your ${body} ${tomorrow?'will only be':'are only'} about ${low}% recovered${tomorrow?' by then':''}.`}${lifts} That is an estimate from your logged sets, so go by how you feel.`;
 }
 /** Everything Lean can answer from the device, tried in order of how much a wrong answer would matter. */
 export function localReply(text:string,data:CoachData):string|null{

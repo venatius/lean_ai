@@ -3,6 +3,7 @@ import { workout } from '@lean/workout';
 import { food } from '@lean/food';
 import type { Profile } from '@lean/shared';
 import { emptySnapshot } from './model';
+import { mealsLeft } from './planTools';
 import { parseCommand } from '@lean/ai';
 import { clarify, dayInText, foodCommand, foodCommands, implausible, localReply, mealInName } from './coachKnowledge';
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:178,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-01-01T00:00:00.000Z'};
@@ -134,4 +135,14 @@ it('asks how long an activity took, and sends lifting to Workout',()=>{
 it('says whether a run or swim fits today',()=>{
  expect(ask('Can I run tonight?')).toContain('Your legs');expect(ask('is it ok to swim today?')).toContain('back and shoulders');
  expect(ask('can I run tonight with a knee that hurts?')).not.toContain('Your legs look');expect(ask('can I eat pizza tonight?')??'').not.toContain('recovered');
+});
+it('fills the everyday gaps around meals, tomorrow and leg days',()=>{
+ for(const text of ['ideas for breakfast please','breakfast ideas'])expect(ask(text),text).toContain('For breakfast');
+ expect(ask('Can I run tomorrow?')).toContain('should be about');expect(ask('are my legs ok for a run?')).toContain('legs');
+ expect(ask('did a leg workout yesterday')).toContain('Log lifting in Workout');
+});
+it('plans only the meals still to come',()=>{
+ expect(mealsLeft(['Breakfast','Lunch','Snack','Dinner'],['Lunch'],13)).toEqual([2,3]);
+ expect(mealsLeft(['Breakfast','Snack','Lunch','Snack','Dinner'],['Snack'],9)).toEqual([0,2,3,4]);
+ expect(mealsLeft(['Breakfast','Lunch','Dinner'],[],8)).toEqual([0,1,2]);
 });

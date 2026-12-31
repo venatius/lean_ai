@@ -18,7 +18,7 @@ const weekday=(date:string)=>new Date(`${date}T12:00`).toLocaleDateString(undefi
  */
 export function questionSubject(text:string):Subject|null {
  const t=text.toLowerCase().trim().replace(/[’]/g,"'");
- if(!/\?$/.test(t)&&!/^(what|which|how|when|should|am|is|are|do|did|can|could|show|tell|give|where)\b/.test(t))return null;
+ if(!/\?$/.test(t)&&!/\b(ideas?|suggestions?)\b/.test(t)&&!/^(what|which|how|when|should|am|is|are|do|did|can|could|show|tell|give|where)\b/.test(t))return null;
  if(/\b(hurt|hurts|pain|painful|injur\w*|dizzy|medicine|medication)\b/.test(t))return null;
  if(/\bweek\b/.test(t))return 'week';
  if(/\b(sore|recover\w*|fresh|tired|muscles?)\b/.test(t))return 'recovery';
