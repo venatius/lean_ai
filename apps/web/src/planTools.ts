@@ -1,5 +1,5 @@
 import { activityInfo, buildWeek, DEFAULT_PREFERENCES, focusMuscles, nextActivity, type ActivityLog, type ActivityTarget, type WeekItem } from '@lean/workout';
-import { DEFAULT_MEAL_PREFERENCES, type PlannedMeal } from '@lean/food';
+import { DEFAULT_MEAL_PREFERENCES, type PlannedMeal, type Meal } from '@lean/food';
 import type { ActivityType, Profile, Settings, TrainingPreferences } from '@lean/shared';
 import { dayKey, type Cardio, type SavedMeal, type Session, type Snapshot } from './model';
 import { weekKey } from './metrics';
@@ -78,3 +78,12 @@ export type MealPlan=SavedMeal&{plan:PlannedMeal[];target?:{kcal:number;protein:
 export const isMealPlan=(x:SavedMeal):x is MealPlan=>x.id.startsWith('mealplan:');
 export const mealPlanFor=(rows:SavedMeal[],date=dayKey())=>rows.filter(isMealPlan).find(x=>x.id===mealPlanId(date));
 export const shiftDay=(date:string,days:number)=>{const d=new Date(`${date}T12:00`);d.setDate(d.getDate()+days);return dayKey(d)};
+/** The meals still to come today: not eaten yet, whatever was eaten, and not from earlier in the day. */
+export function mealsLeft(slots:Meal[],eaten:Meal[],hour=new Date().getHours()):number[] {
+ const done=[...eaten];
+ return slots.flatMap((meal,i)=>{
+  const at=done.indexOf(meal);
+  if(at>=0){if(meal==='Snack')done.splice(at,1);return []}
+  return meal==='Breakfast'&&hour>=11||meal==='Lunch'&&hour>=16?[]:[i];
+ });
+}
