@@ -1,7 +1,7 @@
 import { avatar } from '@lean/avatar';
 import { ingredients, planMeals, recipes } from '@lean/food';
 import type { FoodAPI, Profile, VoiceTool, WorkoutAPI, WorkoutPlan } from '@lean/shared';
-import { nutritionTargets } from './metrics';
+import { nutritionTargets, workedLately } from './metrics';
 import { dayKey, label, mealForHour, today, type Snapshot } from './model';
 import { consistentWeeks, mealPlanFor, mealPreferences, weekProgress, weekView } from './planTools';
 import { trainedToday } from './sessionFlow';
@@ -62,7 +62,7 @@ export function coachAnswer(subject:Subject,data:CoachData,text=''):string {
  if(subject==='macros'){const t=nutritionTargets(workout,profile,s.settings),n=food.totals(s.foods.filter(x=>today(x.occurredAt))),left=(k:'kcal'|'protein'|'carbs'|'fat')=>Math.max(0,Math.round(t[k]-n[k]));return `Left today: ${left('kcal')} kcal, ${left('protein')} g protein, ${left('carbs')} g carbs and ${left('fat')} g fat. Targets are estimates.`}
  if(subject==='week')return weekView(s,profile).map(d=>`${weekday(d.date)}: ${sentence(d.items.map(x=>`${x.label} ${x.detail}${x.done?' (done)':''}`))||'Rest'}`).join('\n');
  if(subject==='streak'){const week=weekProgress(s,s.settings,profile),weeks=consistentWeeks(s,s.settings,profile),lifted=s.sessions.filter(x=>x.endedAt).length;return `${week.done} of ${week.goal} sessions done this week. You have ${weeks} steady ${weeks===1?'week':'weeks'} in a row and ${lifted} ${lifted===1?'workout':'workouts'} logged.`}
- const trained=avatar.muscleStates(s.sets.filter(x=>!x.warmup),[...workout.exercises,...s.exercises]).filter(m=>m.weeklySets>0),tired=trained.filter(m=>m.state!=='fresh').sort((x,y)=>x.recoveryPercent-y.recoveryPercent);
+ const names=[...workout.exercises,...s.exercises],lately=workedLately(s.sets,names),trained=avatar.muscleStates(s.sets.filter(x=>!x.warmup),names).filter(m=>lately.has(m.muscle)),tired=trained.filter(m=>m.state!=='fresh').sort((x,y)=>x.recoveryPercent-y.recoveryPercent);
  if(!trained.length)return 'Nothing trained in the last week, so everything should be fresh.';
  return `${tired.length?`Still recovering: ${sentence(tired.map(m=>`${label(m.muscle).toLowerCase()} (${Math.round(m.recoveryPercent)}%)`))}. The rest are ready.`:'Everything you trained this week is ready again.'} This is an estimate from your logged sets.`;
 }

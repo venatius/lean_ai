@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Activity, ArrowUpRight, Check, Droplets, Minus, Play, Plus, Scale, Utensils } from 'lucide-react';
 import { ReadinessSchema } from '@lean/shared';
 import { avatar, MuscleAvatar } from '@lean/avatar';
-import { nutritionTargets } from './metrics';
+import { nutritionTargets, workedLately } from './metrics';
 import { NutritionSummary } from './NutritionSummary';
 import { readableTitle, setCount } from './WorkoutInsights';
 import { AsyncForm, Card, Choices, Modal, SectionTitle, num } from './ui';
@@ -72,7 +72,7 @@ function WaterToday(){
 export function Home({navigate}:{navigate:Navigate}){
  const a=useApp(),s=a.snapshot,targets=nutritionTargets(a.workout,a.profile,s.settings),eaten=a.food.totals(s.foods.filter(x=>today(x.occurredAt)));
  const p=progress(s.sets,s.foods,s.weights,new Date(),s.cardio),weeks=consistentWeeks(s,s.settings,a.profile);
- const states=avatar.muscleStates(s.sets,[...a.workout.exercises,...s.exercises]),muscles=s.sets.some(x=>!x.warmup)?states.filter(x=>x.weeklySets>0).sort((x,y)=>x.recoveryPercent-y.recoveryPercent):[],tired=muscles.filter(x=>x.state!=='fresh');
+ const states=avatar.muscleStates(s.sets,[...a.workout.exercises,...s.exercises]),lately=workedLately(s.sets,[...a.workout.exercises,...s.exercises]),muscles=states.filter(x=>lately.has(x.muscle)).sort((x,y)=>x.recoveryPercent-y.recoveryPercent),tired=muscles.filter(x=>x.state!=='fresh');
  return <>
   <div className="page-intro compact-intro home-intro"><h1>{greeting()}, {a.profile.name?.trim()||'there'}</h1><div className="equipment-switch" aria-label="Training location">{(['HOME','GYM'] as const).map(id=><button key={id} aria-pressed={s.settings.activeEquipment===id} onClick={()=>a.switchEquipment(id)}>{id==='HOME'?'At home':'At the gym'}</button>)}</div></div>
   <div className="home-columns">

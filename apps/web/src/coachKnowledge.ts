@@ -1,6 +1,6 @@
 import { activityProblem } from '@lean/workout';
 import { lookup, servingsFor, splitQuantity, typedGrams, typicalFoods } from '@lean/food';
-import { nutritionTargets } from './metrics';
+import { nutritionTargets, workedLately } from './metrics';
 import { dayKey, today } from './model';
 import { shiftDay, weekView } from './planTools';
 import { avatar } from '@lean/avatar';
@@ -127,7 +127,7 @@ function readyMuscle(t:string,{snapshot:s,workout}:CoachData):string|null{
  if(!/\b(ready|recover\w*|fresh|rested|sore|tired)\b/.test(t)&&!/^(are|is) my\b.*\b(ok|okay|good|fine)\b/.test(t))return null;
  const match=bodyWords.find(([test])=>test.test(t));if(!match)return null;
  const [,list,name]=match,states=avatar.muscleStates(s.sets.filter(x=>!x.warmup),[...workout.exercises,...s.exercises]).filter(m=>list.includes(m.muscle)),low=Math.round(Math.min(...states.map(m=>m.recoveryPercent)));
- if(!states.some(m=>m.weeklySets>0))return `Nothing logged for your ${name} in the last week, so expect that area to be fresh.`;
+ const lately=workedLately(s.sets,[...workout.exercises,...s.exercises]);if(!states.some(m=>lately.has(m.muscle)))return `Nothing logged for your ${name} in the last week, so expect that area to be fresh.`;
  return `Your ${name}: about ${low}% recovered. ${low>=66?'That is ready to train.':'Give that area another day, or keep it light.'} This is an estimate from your logged sets, so go by how you feel too.`;
 }
 const weekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
@@ -226,7 +226,7 @@ const plainQuestion=(t:string)=>t.replace(/\blog(ged)?\b/g,' ').split(/[^a-z']+/
 function saidTrained(t:string):string|null{
  const said=dayInText(t).text.replace(/^(?:earlier today|earlier|today|this morning|this afternoon|this evening|tonight),? /,'').replace(/,? (?:earlier today|earlier|today|just now|this morning|this afternoon|this evening|tonight)$/,'');
  if(/\b(not|never|didn't|no|almost|nearly)\b/.test(said))return null;
- if(/^(?:i(?:'ve)? )?(?:just )?(?:lifted|lifted weights|did (?:some )?(?:weights|strength)|did (?:a |my )?(?:gym|strength|weights|legs?|push|pull|chest|back|arms?|upper body|lower body|full body) (?:session|workout|day)|worked out|went to the gym)(?: for .+)?$/.test(said))return 'Nice work. Log lifting in Workout, set by set, so your next session can build on it. Tap Start workout and enter the sets you did.';
+ if(/^(?:i(?:'ve)? )?(?:just )?(?:lifted|lifted weights|did (?:some )?(?:weights|strength)|did (?:a |my )?(?:gym|strength|weights|legs?|push|pull|chest|back|arms?|upper body|lower body|full body) (?:session|workout|day)|(?:trained|did|hit) (?:my )?(?:legs?|chest|back|arms?|shoulders|upper body|lower body|full body|push|pull)|worked out|went to the gym)(?: for .+)?$/.test(said))return 'Nice work. Log lifting in Workout, set by set, so your next session can build on it. Tap Start workout and enter the sets you did.';
  if(!/^(?:i(?:'ve)? )?(?:just )?(?:(?:ran|jogged|swam|cycled|biked|walked|hiked|rowed|rode)(?: (?:about )?[\d.]+ ?(?:km|k|m|met(?:er|re)s|kilomet(?:er|re)s?))?|(?:run|played|went for|did|finished|rode)\b.*(?:\b|\d)(?:run|jog|swim|ride|bike|walk|hike|padel|tennis|football|basketball|cycling|running|swimming))$/.test(said)||/\b(?:\d+ ?)?min(?:ute)?s?\b|hour/.test(said))return null;
  return 'Nice work. How long did it take? Tell me again with the time, such as “I ran 5 km in 30 minutes”, and I will prepare it to log.';
 }
