@@ -19,7 +19,7 @@ function activity(text:string):unknown {
  return m&&(m[1]??m[3])?{type:'log_activity',activity:moves[m[2]],minutes:Number(m[1]??m[3])}:null;
 }
 /** "Ran 9 km in 51 minutes this morning" is the run. The time of day is not part of it. */
-const withoutTime=(t:string)=>t.replace(/^(?:earlier today|earlier|today|this morning|this afternoon|this evening|tonight),? /,'').replace(/,? (?:earlier today|earlier|today|just now|this morning|this afternoon|this evening|tonight)$/,'');
+const withoutTime=(t:string)=>t.replace(/^(?:earlier today|earlier|today|this morning|this afternoon|this evening|tonight),? /,'').replace(/,? (?:earlier today|earlier|today|just now|this morning|this afternoon|this evening|tonight)$/,'').replace(/ (?:earlier today|today|this morning|this afternoon|this evening|tonight)(?= (?:in|for) \d)/,'');
 export function parseCommand(text:string):VoiceTool {
  const t=spoken(text.toLowerCase().trim().replace(/[’]/g,"'").replace(/[?!.]$/,'')); let result:unknown={type:'unknown'}; let m:RegExpMatchArray|null;
  if (/\b(and|then|or|not|don't log)\b/.test(t)) return {type:'unknown'};

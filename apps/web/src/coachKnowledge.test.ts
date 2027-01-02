@@ -4,6 +4,7 @@ import { food } from '@lean/food';
 import type { Profile } from '@lean/shared';
 import { emptySnapshot } from './model';
 import { mealsLeft } from './planTools';
+import { workedLately } from './metrics';
 import { parseCommand } from '@lean/ai';
 import { clarify, dayInText, foodCommand, foodCommands, implausible, localReply, mealInName } from './coachKnowledge';
 const profile:Profile={id:'p',name:'Test',age:20,sex:'male',heightCm:178,weightKg:70,activityFactor:1.55,goal:'recomp',targetRateKgPerWeek:0,daysPerWeek:4,sessionMinutes:60,limitations:'',createdAt:'2026-01-01T00:00:00.000Z'};
@@ -145,4 +146,11 @@ it('plans only the meals still to come',()=>{
  expect(mealsLeft(['Breakfast','Lunch','Snack','Dinner'],['Lunch'],13)).toEqual([2,3]);
  expect(mealsLeft(['Breakfast','Snack','Lunch','Snack','Dinner'],['Snack'],9)).toEqual([0,2,3,4]);
  expect(mealsLeft(['Breakfast','Lunch','Dinner'],[],8)).toEqual([0,1,2]);
+});
+it('remembers Sunday’s training on Monday',()=>{
+ const monday=new Date('2027-01-04T09:00:00'),sunday=new Date('2027-01-03T18:00:00').toISOString(),squat=workout.exercises.find(e=>e.primaryMuscles.includes('quads'))!;
+ const set={id:'s',workoutId:'w',exerciseId:squat.id,pattern:squat.pattern,equipmentId:'GYM' as const,weightKg:40,reps:8,rpe:8,warmup:false,notes:'',occurredAt:sunday};
+ expect(workedLately([set],workout.exercises,monday).has('quads')).toBe(true);
+ expect(workedLately([set],workout.exercises,new Date('2027-01-12T09:00:00')).size).toBe(0);
+ expect(parseCommand('I ran 5k this morning in 27 minutes')).toMatchObject({activity:'run',minutes:27,distanceKm:5});expect(ask('I trained legs yesterday')).toContain('Log lifting in Workout');
 });
